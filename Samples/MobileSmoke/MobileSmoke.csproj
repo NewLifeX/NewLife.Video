@@ -16,6 +16,12 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
+  <!-- 冒烟按目标平台单独评估：Linux 只有 Android 工作负载、macOS 只有 iOS 工作负载，
+       多目标评估会让 restore 因缺少另一平台工作负载报 NETSDK1147。脚本传 MobileSmokeTarget 只保留一个 TFM -->
+  <PropertyGroup Condition="'$(MobileSmokeTarget)' != ''">
+    <TargetFrameworks>$(MobileSmokeTarget)</TargetFrameworks>
+  </PropertyGroup>
+
   <PropertyGroup Condition="$(TargetFramework.Contains('-android'))">
     <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
