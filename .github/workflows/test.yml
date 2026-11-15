@@ -30,9 +30,9 @@ jobs:
     timeout-minutes: 60
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Setup dotNET
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
         dotnet-version: |
           8.x
@@ -62,10 +62,10 @@ jobs:
             os: ubuntu-latest
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Setup dotNET
       if: matrix.rid != 'linux-la64'
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
         dotnet-version: |
           8.x
@@ -82,7 +82,7 @@ jobs:
     # ===== linux-la64（龙芯）：QEMU + loong64 容器 =====
     - name: Setup dotNET (host，用于构建与预热 NuGet 缓存)
       if: matrix.rid == 'linux-la64'
-      uses: actions/setup-dotnet@v4
+      uses: actions/setup-dotnet@v6
       with:
         dotnet-version: |
           8.x
@@ -131,7 +131,7 @@ jobs:
           '
     - name: Upload Test Results
       if: always() && matrix.rid == 'linux-la64'
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: test-results-linux-la64
         path: TestResults/*
@@ -143,7 +143,7 @@ jobs:
     timeout-minutes: 10
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Check locales
       shell: pwsh
       run: |
