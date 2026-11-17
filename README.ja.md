@@ -134,7 +134,7 @@ var devices = await discovery.DiscoverAsync();
 
 ## 対象フレームワーク
 
-`netstandard2.1` / `netstandard2.0` / `net461` / `net8.0` / `net10.0` — .NET Framework 4.6.1 以降、.NET Core 3.0 以降、.NET 5 以降、Mono に対応しています。
+`netstandard2.1` / `netstandard2.0` / `net461` / `net8.0` / `net10.0` / `net11.0` — .NET Framework 4.6.1 以降、.NET Core 3.0 以降、.NET 5 以降、Mono に対応しています。
 
 ## エコシステムマップ
 

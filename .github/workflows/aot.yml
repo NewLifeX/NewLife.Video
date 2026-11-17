@@ -2,7 +2,7 @@ name: aot
 
 # AOT 兼容性：push / pull_request / 手动触发（不采用夜间定时）。
 # 覆盖 win-x64 / linux-x64 / linux-arm64 / linux-la64 四个 RID：
-#   - aot-analyzer：库侧 AOT/裁剪分析器 0 告警硬约束（net8.0/net10.0，与 RID 无关）；
+#   - aot-analyzer：库侧 AOT/裁剪分析器 0 告警硬约束（net8.0/net10.0/net11.0，与 RID 无关）；
 #   - aot 矩阵：NativeAOT 官方不支持跨 OS 编译，每个 RID 用原生 runner 发布运行冒烟（linux-x64 为阻断基线）；
 #   - aot-linux-la64：龙芯无 NativeAOT 后端（ILCompiler 未提供 LA64 支持），
 #     以龙芯 .NET SDK + QEMU 用户态仿真运行 JIT 冒烟，载体为 ghcr.io/loong64/debian:trixie 容器
@@ -34,10 +34,12 @@ jobs:
       with:
         dotnet-version: |
           10.x
-    - name: AOT Analyzer Check（net8.0/net10.0 要求 0 告警）
+          11.x
+    - name: AOT Analyzer Check（net8.0/net10.0/net11.0 要求 0 告警）
       run: |
         dotnet build NewLife.Video/NewLife.Video.csproj -f net8.0 -c Release -warnaserror:IL2026,IL2046,IL2057,IL2060,IL2067,IL2070,IL2071,IL2072,IL2075,IL2091,IL2093,IL2095,IL2111,IL3000,IL3002,IL3050
         dotnet build NewLife.Video/NewLife.Video.csproj -f net10.0 -c Release -warnaserror:IL2026,IL2046,IL2057,IL2060,IL2067,IL2070,IL2071,IL2072,IL2075,IL2091,IL2093,IL2095,IL2111,IL3000,IL3002,IL3050
+        dotnet build NewLife.Video/NewLife.Video.csproj -f net11.0 -c Release -warnaserror:IL2026,IL2046,IL2057,IL2060,IL2067,IL2070,IL2071,IL2072,IL2075,IL2091,IL2093,IL2095,IL2111,IL3000,IL3002,IL3050
 
   # NativeAOT 冒烟矩阵：win-x64 / linux-x64 / linux-arm64 原生发布运行。
   # linux-x64 为阻断基线；win-x64 / linux-arm64 观察期，稳定后转阻断。

@@ -134,7 +134,7 @@ var devices = await discovery.DiscoverAsync();
 
 ## 目標框架
 
-`netstandard2.1` / `netstandard2.0` / `net461` / `net8.0` / `net10.0` —— 相容於 .NET Framework 4.6.1+、.NET Core 3.0+、.NET 5+ 與 Mono。
+`netstandard2.1` / `netstandard2.0` / `net461` / `net8.0` / `net10.0` / `net11.0` —— 相容於 .NET Framework 4.6.1+、.NET Core 3.0+、.NET 5+ 與 Mono。
 
 ## 生態版圖
 

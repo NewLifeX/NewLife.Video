@@ -134,7 +134,7 @@ var devices = await discovery.DiscoverAsync();
 
 ## أطر العمل المستهدفة
 
-`netstandard2.1` / `netstandard2.0` / `net461` / `net8.0` / `net10.0` — متوافقة مع .NET Framework 4.6.1+ و.NET Core 3.0+ و.NET 5+ وMono.
+`netstandard2.1` / `netstandard2.0` / `net461` / `net8.0` / `net10.0` / `net11.0` — متوافقة مع .NET Framework 4.6.1+ و.NET Core 3.0+ و.NET 5+ وMono.
 
 ## خريطة المنظومة
 

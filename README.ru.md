@@ -136,7 +136,7 @@ var devices = await discovery.DiscoverAsync();
 
 ## Целевые платформы
 
-`netstandard2.1` / `netstandard2.0` / `net461` / `net8.0` / `net10.0` — совместимо с .NET Framework 4.6.1+, .NET Core 3.0+, .NET 5+ и Mono.
+`netstandard2.1` / `netstandard2.0` / `net461` / `net8.0` / `net10.0` / `net11.0` — совместимо с .NET Framework 4.6.1+, .NET Core 3.0+, .NET 5+ и Mono.
 
 ## Карта экосистемы
 

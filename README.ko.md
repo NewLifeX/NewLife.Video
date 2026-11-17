@@ -134,7 +134,7 @@ var devices = await discovery.DiscoverAsync();
 
 ## 대상 프레임워크
 
-`netstandard2.1` / `netstandard2.0` / `net461` / `net8.0` / `net10.0` — .NET Framework 4.6.1+, .NET Core 3.0+, .NET 5+ 및 Mono와 호환됩니다.
+`netstandard2.1` / `netstandard2.0` / `net461` / `net8.0` / `net10.0` / `net11.0` — .NET Framework 4.6.1+, .NET Core 3.0+, .NET 5+ 및 Mono와 호환됩니다.
 
 ## 생태계 지도
 

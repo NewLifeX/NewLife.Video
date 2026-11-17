@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFrameworks>netstandard2.1;netstandard2.0;net461;net8.0;net10.0</TargetFrameworks>
+    <TargetFrameworks>netstandard2.1;netstandard2.0;net461;net8.0;net10.0;net11.0</TargetFrameworks>
     <AssemblyTitle>NewLife Video Library</AssemblyTitle>
     <Description>Video codecs, container formats, frame processing, streaming media and IoT video adaptation.</Description>
     <Company>新生命开发团队</Company>
