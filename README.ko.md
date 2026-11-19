@@ -1,8 +1,6 @@
 # NewLife.Video - 비디오 코덱 라이브러리
 
 ![GitHub top language](https://img.shields.io/github/languages/top/newlifex/NewLife.Video?logo=github)
-
-
 ![GitHub License](https://img.shields.io/github/license/NewLifeX/NewLife.Video?logo=github)
 ![NuGet Downloads](https://img.shields.io/nuget/dt/NewLife.Video?logo=nuget)
 ![NuGet](https://img.shields.io/nuget/v/NewLife.Video?logo=nuget)
