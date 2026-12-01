@@ -56,4 +56,62 @@ public class FFmpegInvokerTests
         Assert.False(result.Success);
         Assert.Equal("error", result.Error);
     }
+
+    [Fact(DisplayName = "FFmpegInvoker解析编码器清单")]
+    public void ParseItems_Encoders()
+    {
+        const String output = "Encoders:\n"
+            + " V..... = Video\n"
+            + " A..... = Audio\n"
+            + " ------\n"
+            + " V....D libx264              libx264 H.264 / AVC (codec h264)\n"
+            + " V....D libvvenc             libvvenc VVC (codec vvc)\n"
+            + " A....D aac                  AAC (Advanced Audio Coding)\n";
+
+        var names = FFmpegInvoker.ParseItems(output);
+
+        Assert.Contains("libx264", names);
+        Assert.Contains("libvvenc", names);
+        Assert.Contains("aac", names);
+        Assert.DoesNotContain("=", names);
+        Assert.DoesNotContain("Encoders:", names);
+    }
+
+    [Fact(DisplayName = "FFmpegInvoker解析封装器清单")]
+    public void ParseItems_Muxers()
+    {
+        const String output = "File formats:\n"
+            + " D. = Demuxing supported\n"
+            + " .E = Muxing supported\n"
+            + " --\n"
+            + " E 3g2                     3GP2 (3GPP2 file format)\n"
+            + " DE vvc                     raw H.266/VVC video\n"
+            + " DE h264                    raw H.264 video\n";
+
+        var names = FFmpegInvoker.ParseItems(output);
+
+        Assert.Contains("vvc", names);
+        Assert.Contains("h264", names);
+        Assert.DoesNotContain("Demuxing", names);
+    }
+
+    [Fact(DisplayName = "FFmpegInvoker解析空清单返回空数组")]
+    public void ParseItems_Empty()
+    {
+        Assert.Empty(FFmpegInvoker.ParseItems(null));
+        Assert.Empty(FFmpegInvoker.ParseItems(""));
+    }
+
+    [Fact(DisplayName = "FFmpegInvoker能力查询在可用时返回清单")]
+    public void Query_WhenAvailable()
+    {
+        var invoker = new FFmpegInvoker();
+        if (!invoker.IsAvailable()) return;
+
+        var muxers = invoker.Query("-muxers");
+        var encoders = invoker.Query("-encoders");
+
+        Assert.Contains("mp4", muxers);
+        Assert.Contains("rawvideo", encoders);
+    }
 }

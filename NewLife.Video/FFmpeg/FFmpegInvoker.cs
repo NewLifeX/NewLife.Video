@@ -234,7 +234,70 @@ public class FFmpegInvoker
         }
     }
 
+    /// <summary>查询 FFmpeg 能力清单</summary>
+    /// <param name="flag">查询开关，如 -encoders / -decoders / -muxers / -demuxers / -formats</param>
+    /// <returns>清单中的名称数组（按输出顺序）；FFmpeg 不可用时返回空数组</returns>
+    /// <remarks>结果按查询开关缓存，用于判断某个编码器/解码器/封装器是否存在，例如判断是否含 libvvenc。</remarks>
+    public String[] Query(String flag)
+    {
+        if (flag == null) return [];
+
+        lock (_capabilities)
+        {
+            if (_capabilities.TryGetValue(flag, out var cached)) return cached;
+
+            var names = ProbeItems(flag);
+            _capabilities[flag] = names;
+            return names;
+        }
+    }
+
     #region 辅助
+
+    private readonly Dictionary<String, String[]> _capabilities = [];
+
+    /// <summary>执行能力查询并解析清单名称</summary>
+    private String[] ProbeItems(String flag)
+    {
+        try
+        {
+            var result = Execute($"-hide_banner {flag}");
+            return result.Success ? ParseItems(result.Output) : [];
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    /// <summary>解析能力清单文本中的名称</summary>
+    /// <param name="output">-encoders/-decoders/-muxers/-demuxers 等命令的标准输出</param>
+    /// <returns>清单名称数组；空文本返回空数组</returns>
+    /// <remarks>
+    /// 编码器行形如 " V....D libx264 libx264 H.264 ..."，
+    /// 封装器/解封装器行形如 " E 3g2 3GP2 ..." 或 " D  3dostr 3DO STR"；
+    /// 名称统一取第二个字段，跳过表头（以冒号结尾）与图例行（含 "="）。
+    /// </remarks>
+    public static String[] ParseItems(String output)
+    {
+        if (output == null) return [];
+
+        var list = new List<String>();
+        foreach (var line in output.Split('\n'))
+        {
+            var text = line.Trim();
+            if (text.Length == 0 || text[0] == '-') continue;
+            if (text.EndsWith(":", StringComparison.Ordinal)) continue;
+
+            var parts = text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2) continue;
+            if (parts[0].EndsWith(":", StringComparison.Ordinal)) continue;
+            if (parts[1] == "=") continue;
+
+            list.Add(parts[1]);
+        }
+        return list.ToArray();
+    }
 
     /// <summary>查找可执行文件</summary>
     private static String FindExecutable(String name)
