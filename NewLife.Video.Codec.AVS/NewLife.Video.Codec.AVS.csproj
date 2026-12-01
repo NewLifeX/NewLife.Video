@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;net8.0;net10.0</TargetFrameworks>
+    <AssemblyTitle>NewLife Video Codec AVS</AssemblyTitle>
+    <Description>Optional AVS2/AVS3 codec package for NewLife.Video. Routes AVS encoding and decoding to libxavs2/libdavs2/libxavs3/libuavs3d when the FFmpeg build provides them.</Description>
+    <Company>新生命开发团队</Company>
+    <Copyright>©2002-2026 新生命开发团队</Copyright>
+    <VersionPrefix>1.0</VersionPrefix>
+    <VersionSuffix>$([System.DateTime]::Now.ToString(`yyyy.MMdd`))</VersionSuffix>
+    <Version>$(VersionPrefix).$(VersionSuffix)</Version>
+    <AssemblyVersion>$(VersionPrefix).*</AssemblyVersion>
+    <Deterministic>false</Deterministic>
+    <OutputPath>..\Bin</OutputPath>
+    <GenerateDocumentationFile>True</GenerateDocumentationFile>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <SignAssembly>True</SignAssembly>
+    <AssemblyOriginatorKeyFile>..\Doc\newlife.snk</AssemblyOriginatorKeyFile>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <PackageId>$(AssemblyName)</PackageId>
+    <PackageDescription>NewLife.Video 的 AVS2/AVS3 可选编解码包：检测 FFmpeg 的 libxavs2/libdavs2/libxavs3/libuavs3d 与系统原生库，注册国标编解码路径，缺失时明确提示。</PackageDescription>
+    <Authors>$(Company)</Authors>
+    <PackageProjectUrl>https://newlifex.com/iot</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/NewLifeX/NewLife.Video</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageTags>视频;Video;AVS2;AVS3;国标;xavs2;davs2;新生命团队;NewLife</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NewLife.Video\NewLife.Video.csproj" />
+    <ProjectReference Include="..\NewLife.Video.Native\NewLife.Video.Native.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="True" PackagePath="\" />
+    <None Include="THIRD-PARTY-NOTICES.md" Pack="True" PackagePath="\" />
+  </ItemGroup>
+</Project>
