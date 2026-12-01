@@ -6,7 +6,7 @@
 ![NuGet](https://img.shields.io/nuget/v/NewLife.Video?logo=nuget)
 ![NuGet prerelease](https://img.shields.io/nuget/vpre/NewLife.Video?label=dev%20nuget&logo=nuget)
 [![test](https://github.com/NewLifeX/NewLife.Video/actions/workflows/test.yml/badge.svg?branch=master)](https://github.com/NewLifeX/NewLife.Video/actions/workflows/test.yml)
-[![locales](https://img.shields.io/badge/locales-11-2ea44f?logo=dotnet)](Doc/多语言本地化.md)
+![locales](https://img.shields.io/badge/locales-11-2ea44f?logo=dotnet)
 ![platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android%20%7C%20iOS-blue)
 ![arch](https://img.shields.io/badge/arch-x64%20%7C%20arm64%20%7C%20loongarch64%20%7C%20riscv64%20%7C%20s390x-orange)
 [![contributors](https://img.shields.io/github/contributors/NewLifeX/NewLife.Video?logo=github)](https://github.com/NewLifeX/NewLife.Video/graphs/contributors)
@@ -28,7 +28,7 @@ NuGet: `NewLife.Video`
 - H.264/H.265 Dekodierung & Kodierung (FFmpeg-Pipe-Wrapper, Passthrough für Hardware-Encoder)
 - MJPEG-Codec vollständig in verwaltetem Code
 - VP8/VP9/AV1 Dekodierung & Kodierung (FFmpeg-Pipe-Wrapper)
-- Farbraumkonvertierung: YUV420P/NV12 ↔ RGB24/BGRA32 (BT.601, SIMD-beschleunigt)
+- Farbraumkonvertierung: YUV420P/NV12 ↔ RGB24/BGRA32 (BT.601)
 - Anpassung an Chip-Header: Hisilicon/Dahua/Uniview
 - Automatische Erkennung/Download/Caching der FFmpeg-Laufzeit
 - Ein-Klick-Transcoding-API: VideoTranscoder
@@ -48,16 +48,19 @@ NuGet: `NewLife.Video`
 Größenänderung, Zuschneiden, Drehen & Spiegeln, Farbanpassung, Text-Wasserzeichen, Zeitstempel-Overlay, Thumbnail-Erzeugung, Bewegungserkennung, Bildratenkonvertierung.
 
 ### Bildformate
-- Snapshot-Ausgabe: JPEG/BMP/TIFF/PNG/WebP/GIF vollständig in verwaltetem Code, AVIF über FFmpeg-Pipe
+- Snapshot-Ausgabe: JPEG/BMP/TIFF/PNG/WebP/GIF/AVIF/HEIC über NewLife.Imaging
 - Animierte GIFs vollständig in verwaltetem Code (GIF 89a, eigene LZW-Kompression)
 - Batch-Frame-Kodierungs-Pipeline: Ausgabe mehrerer Frames als Batch + Raster-Thumbnails
 
 ### Streaming-Medien
 - RTP-Paketierung/Depaketierung: H.264 (RFC 6184), H.265 (RFC 7798)
-- RTSP-Client: OPTIONS/DESCRIBE/SETUP/PLAY/TEARDOWN
+- RTSP-Client: OPTIONS/DESCRIBE/SETUP/PLAY/TEARDOWN, SDP, Basic/Digest, UDP- und TCP-Interleaved, vollständige Frame-Ausgabe
+- MPEG-PS-Demux/Mux: GB/T 28181- und JT/T 1078-Payloads, PTS/DTS und PES-Fragmentierung
 - RTMP-Push: Handshake + AMF0-Befehlsschicht (connect/createStream/publish)
 - HLS-Segmentierung: m3u8-Playlist-Erzeugung + TS-Segmente + automatische Bereinigung
 - JitterBuffer, WebSocket-Videokanal
+- Stream-Verteilung: Multi-Subscriber-Hub, begrenzte Warteschlangen, Keyframe-Wiederherstellung und Parametersatz-Cache
+- HTTP-FLV / WebSocket-FLV: schlanke Server mit CORS, Beitritt ab Keyframe und Trennung langsamer Clients
 
 ### Streaming-Wiedergabe
 - Wiedergabe-Engine FfmpegPlayer: RTSP/RTMP/HLS/lokale Dateien, Rohframes über das FrameDecoded-Ereignis
@@ -81,14 +84,25 @@ Größenänderung, Zuschneiden, Drehen & Spiegeln, Farbanpassung, Text-Wasserzei
 - Aufnahme von Kamera/Bildschirm/Gerät, Medieninfo-Viewer, Frame-Browser
 - Batch-Verarbeitung, Formatkonvertierung, FFmpeg-Konsole, HLS-Live-Streaming, ONVIF-PTZ-Steuerung
 
+## Pakete
+| Paket | Beschreibung |
+|---|---|
+| `NewLife.Video` | Hauptpaket: reines Managed + System-Native-Erkennung + FFmpeg-Integration, ohne gebündelte native Drittanbieter-Binärdateien |
+| `NewLife.Video.Native` | Optionale Erkennung nativer Bibliotheken und einheitliche Registrierung (libyuv/dav1d/libde265/libvpx/openh264) |
+| `NewLife.Video.Codec.X265` | Optionales x265-(HEVC-)Codec-Paket; Vorlage für weitere Hersteller-SDK-Pakete |
+| `NewLife.Video.Codec.VVC` | Optionales VVC-(H.266-)Codec-Paket: libvvenc-Kodierung, libvvdec/native Dekodierung |
+| `NewLife.Video.Codec.AVS` | Optionales AVS2/AVS3-Codec-Paket: libxavs2/libdavs2/libxavs3/libuavs3d |
+
 ## Dokumentation
 
 | Dokument | Beschreibung |
 |------|------|
 | [Anforderungen](Doc/需求文档.md) | Projektvision, Kernziele und Modulaufteilung |
-| [Funktionsliste](Doc/功能模块清单.md) | 82 Funktionen, verfolgt über Implementierung/Tests/Kommentare |
+| [Funktionsliste](Doc/模块清单.md) | 119 Funktionen, verfolgt über Implementierung/Tests/Kommentare |
+| [Formatmatrix](Doc/格式支持矩阵.md) | Codec-/Container-Abdeckung über verwaltete, System-, FFmpeg- und native Pakete |
 | [Architektur](Doc/架构设计.md) | Geschichtete Architektur, Komponenteninteraktion und zentrale Designentscheidungen |
 | [Wettbewerbsanalyse](Doc/竞品分析报告.md) | Wettbewerbsvergleich und Differenzierung in der .NET-Videoverarbeitung |
+| [Performance-Basiswerte](Doc/性能基准.md) | Gemessener Durchsatz und Allokationen für Pixelkonvertierung, Codecs, Container und RTP |
 | [Änderungsprotokoll](Doc/ChangeLog.md) | Versionshistorie |
 
 ## Schnellstart
@@ -153,19 +167,28 @@ NewLife ist ein geschichtetes Ökosystem unabhängig versionierter Open-Source-P
 | [NewLife.MQTT](https://github.com/NewLifeX/NewLife.MQTT) | MQTT-Client und -Server, einschließlich Alibaba Cloud IoT-Anbindung. | [![NuGet](https://img.shields.io/nuget/dt/NewLife.MQTT?style=flat-square&logo=nuget&label=downloads)](https://www.nuget.org/packages/NewLife.MQTT) |
 | [NewLife.NovaDb](https://github.com/NewLifeX/NewLife.NovaDb) | Hybriddatenbank in C#: eingebettet oder im Netzwerk, relational, Zeitreihen, Nachrichtenwarteschlange und KV in einem. | [![NuGet](https://img.shields.io/nuget/dt/NewLife.NovaDb?style=flat-square&logo=nuget&label=downloads)](https://www.nuget.org/packages/NewLife.NovaDb) |
 | [NewLife.MySql](https://github.com/NewLifeX/NewLife.MySql) | MySql-Treiber und Hilfsschicht auf Basis des NewLife-Datenstacks. | [![NuGet](https://img.shields.io/nuget/dt/NewLife.MySql?style=flat-square&logo=nuget&label=downloads)](https://www.nuget.org/packages/NewLife.MySql) |
-| **Web, KI & verteilt** | | |
+| [NewLife.TDengine](https://github.com/NewLifeX/NewLife.TDengine) | Vollständig verwalteter TDengine-ADO.NET-Treiber mit REST-, WebSocket- und nativem RPC-Transport, ohne native Abhängigkeiten. | [![NuGet](https://img.shields.io/nuget/dt/NewLife.TDengine?style=flat-square&logo=nuget&label=downloads)](https://www.nuget.org/packages/NewLife.TDengine) |
+| [NewLife.Presto](https://github.com/NewLifeX/NewLife.Presto) | Reiner C#-ADO.NET-Treiber für Presto/Trino ohne Drittanbieter-Abhängigkeiten, mit XCode-ORM-Integration. | [![NuGet](https://img.shields.io/nuget/dt/NewLife.Presto?style=flat-square&logo=nuget&label=downloads)](https://www.nuget.org/packages/NewLife.Presto) |
+| **Web & verteilt** | | |
 | [NewLife.Cube](https://github.com/NewLifeX/NewLife.Cube) | Schnelles Framework für Administrationsplattformen: Berechtigungen, SSO, OAuth-Server und CRUD-Gerüst. | [![NuGet](https://img.shields.io/nuget/dt/NewLife.Cube?style=flat-square&logo=nuget&label=downloads)](https://www.nuget.org/packages/NewLife.Cube) |
+| [NewLife.Cube.React](https://github.com/NewLifeX/NewLife.Cube.React) | Entkoppeltes Frontend-Beispiel für Cube: WebAPI-Backend mit Swagger sowie React-, Vue- und Blazor-Clients. | [![NuGet](https://img.shields.io/nuget/dt/NewLife.Cube.React?style=flat-square&logo=nuget&label=downloads)](https://www.nuget.org/packages/NewLife.Cube.React) |
 | [Stardust](https://github.com/NewLifeX/Stardust) | Verteilte Dienstplattform: Knotenverwaltung, APM, Konfigurationszentrum, Registry und Release-Center. | [![NuGet](https://img.shields.io/nuget/dt/NewLife.Stardust?style=flat-square&logo=nuget&label=downloads)](https://www.nuget.org/packages/NewLife.Stardust) |
 | [AntJob](https://github.com/NewLifeX/AntJob) | Plattform für verteilte Aufgaben und Echtzeit-Datenplanung mit Sharding, Wiederholungen und Backfill. | [![NuGet](https://img.shields.io/nuget/dt/NewLife.AntJob?style=flat-square&logo=nuget&label=downloads)](https://www.nuget.org/packages/NewLife.AntJob) |
+| **KI & Vision** | | |
 | [NewLife.AI](https://github.com/NewLifeX/NewLife.AI) | Einheitlicher Client für 46 LLM-Anbieter plus ChatAI, eine sofort einsatzbereite Web-Chat-Anwendung. | [![NuGet](https://img.shields.io/nuget/dt/NewLife.AI?style=flat-square&logo=nuget&label=downloads)](https://www.nuget.org/packages/NewLife.AI) |
+| [NewLife.Imaging](https://github.com/NewLifeX/NewLife.Imaging) | Vollständig verwaltete Imaging-Basis: Pixelmodell, Codec-Verträge, Zeichnen und Metadaten ohne native Abhängigkeiten. | — |
+| [NewLife.Vision](https://github.com/NewLifeX/NewLife.Vision) | Vision-Algorithmen: OCR, Barcodes, Objekterkennung und Gesichtserkennung auf Basis von NewLife.Imaging. | — |
+| [NewLife.ML](https://github.com/NewLifeX/NewLife.ML) | Tabellarisches Machine Learning für .NET: Datenbanktabellen und Excel-Blätter werden zu einsatzfähigen Prognose- und Klassifikationsmodellen. | — |
 | **Industrie & IoT** | | |
 | [NewLife.IoT](https://github.com/NewLifeX/NewLife.IoT) | IoT-Standardbibliothek mit Protokollverträgen und Geräteabstraktionen. | [![NuGet](https://img.shields.io/nuget/dt/NewLife.IoT?style=flat-square&logo=nuget&label=downloads)](https://www.nuget.org/packages/NewLife.IoT) |
 | [NewLife.Modbus](https://github.com/NewLifeX/NewLife.Modbus) | Modbus-TCP/RTU/ASCII-Implementierung auf Basis von NewLife.IoT. | [![NuGet](https://img.shields.io/nuget/dt/NewLife.Modbus?style=flat-square&logo=nuget&label=downloads)](https://www.nuget.org/packages/NewLife.Modbus) |
 | [NewLife.Siemens](https://github.com/NewLifeX/NewLife.Siemens) | Siemens-SPS-Protokoll auf Basis von NewLife.IoT. | [![NuGet](https://img.shields.io/nuget/dt/NewLife.Siemens?style=flat-square&logo=nuget&label=downloads)](https://www.nuget.org/packages/NewLife.Siemens) |
 | [NewLife.Omron](https://github.com/NewLifeX/NewLife.Omron) | Omron-SPS-Protokoll auf Basis von NewLife.IoT. | [![NuGet](https://img.shields.io/nuget/dt/NewLife.Omron?style=flat-square&logo=nuget&label=downloads)](https://www.nuget.org/packages/NewLife.Omron) |
 | [NewLife.Melsec](https://github.com/NewLifeX/NewLife.Melsec) | Mitsubishi-Melsec-SPS-Protokoll auf Basis von NewLife.IoT. | [![NuGet](https://img.shields.io/nuget/dt/NewLife.Melsec?style=flat-square&logo=nuget&label=downloads)](https://www.nuget.org/packages/NewLife.Melsec) |
+| [NewLife.Schneider](https://github.com/NewLifeX/NewLife.Schneider) | Kommunikationstreiber für Schneider-SPS auf Basis von Modbus TCP. | [![NuGet](https://img.shields.io/nuget/dt/NewLife.Schneider?style=flat-square&logo=nuget&label=downloads)](https://www.nuget.org/packages/NewLife.Schneider) |
 | [NewLife.OPC](https://github.com/NewLifeX/NewLife.OPC) | OPC-Client für industriellen Datenzugriff. | — |
 | [NewLife.BACnet](https://github.com/NewLifeX/NewLife.BACnet) | BACnet-Protokollstack für die Gebäudeautomation. | [![NuGet](https://img.shields.io/nuget/dt/NewLife.BACnet?style=flat-square&logo=nuget&label=downloads)](https://www.nuget.org/packages/NewLife.BACnet) |
+| [NewLife.LoRa](https://github.com/NewLifeX/NewLife.LoRa) | LoRaWAN-Protokoll mit sehr niedrigem Energiebedarf für IoT-Fernverbindungen. | [![NuGet](https://img.shields.io/nuget/dt/NewLife.LoRa?style=flat-square&logo=nuget&label=downloads)](https://www.nuget.org/packages/NewLife.LoRa) |
 | [ZeroIoT](https://github.com/NewLifeX/ZeroIoT) | Leichtgewichtige Open-Source-IoT-Plattform mit Gateway- und Geräteverwaltung. | — |
 | **Fahrzeugtelematik** | | |
 | [NewLife.JT808](https://github.com/NewLifeX/NewLife.JT808) | JT/T-808-Fahrzeugortungsprotokoll: über 70 Nachrichtenkörper, 2011/2013/2019. | [![NuGet](https://img.shields.io/nuget/dt/NewLife.JT808?style=flat-square&logo=nuget&label=downloads)](https://www.nuget.org/packages/NewLife.JT808) |
@@ -177,12 +200,14 @@ NewLife ist ein geschichtetes Ökosystem unabhängig versionierter Open-Source-P
 | [NewLife.Video](https://github.com/NewLifeX/NewLife.Video) | Videocodecs, Containerformate, Frame-Verarbeitung und Streaming. | [![NuGet](https://img.shields.io/nuget/dt/NewLife.Video?style=flat-square&logo=nuget&label=downloads)](https://www.nuget.org/packages/NewLife.Video) |
 | [NewLife.Map](https://github.com/NewLifeX/NewLife.Map) | Einheitliche Schnittstelle für Baidu, AMap, Tencent und Tianditu mit Geokodierung und Koordinatenumrechnung. | [![NuGet](https://img.shields.io/nuget/dt/NewLife.Map?style=flat-square&logo=nuget&label=downloads)](https://www.nuget.org/packages/NewLife.Map) |
 | [NewLife.IP](https://github.com/NewLifeX/NewLife.IP) | IPv4-Geolokalisierung mit einer offline speichergemappten Datenbank und einer Online-API als Fallback. | [![NuGet](https://img.shields.io/nuget/dt/NewLife.IP?style=flat-square&logo=nuget&label=downloads)](https://www.nuget.org/packages/NewLife.IP) |
+| [NewLife.Holiday](https://github.com/NewLifeX/NewLife.Holiday) | Bibliothek zur Erkennung chinesischer Feiertage und Ausgleichstage mit integrierten Jahresdaten und Unterstützung für Mondfesttage, vollständig offline. | [![NuGet](https://img.shields.io/nuget/dt/NewLife.Holiday?style=flat-square&logo=nuget&label=downloads)](https://www.nuget.org/packages/NewLife.Holiday) |
 | **Werkzeuge & Produkte** | | |
 | [CrazyCoder](https://github.com/NewLifeX/XCoder) | Entwickler-Toolbox: Netzwerk, serielle Schnittstelle, Krypto, Regex, Modbus und MQTT. | [![NuGet](https://img.shields.io/nuget/dt/NewLife.XCoder?style=flat-square&logo=nuget&label=downloads)](https://www.nuget.org/packages/NewLife.XCoder) |
+| [NewLife.UnitTest](https://github.com/NewLifeX/NewLife.UnitTest) | Erweiterungen für Unit-Tests: Testbasisklassen, datengesteuerte Tests und Hilfen für Dependency Injection. | [![NuGet](https://img.shields.io/nuget/dt/NewLife.UnitTest?style=flat-square&logo=nuget&label=downloads)](https://www.nuget.org/packages/NewLife.UnitTest) |
 | [GitCandy](https://github.com/NewLifeX/GitCandy) | Selbst gehostetes Git-Quellcode-Verwaltungssystem. | — |
 | [LuckyClover](https://github.com/NewLifeX/LuckyClover) | Installiert automatisch die passende .NET-Laufzeit, wenn es von einem älteren Host gestartet wird. | — |
 
-> Die Badges zeigen das primäre Paket jedes Projekts; Theme-, Erweiterungs- und Satellitenpakete sind auf den jeweiligen NuGet-Seiten aufgeführt.Die hier nicht aufgeführten über 30 Pakete (FTP, LoRa, Office-Erweiterungen, Protokolltreiber und mehr) sind in der [NewLifeX-Organisation](https://github.com/NewLifeX) und auf [newlifex.com](https://newlifex.com) verfügbar.
+> Die Badges zeigen das primäre Paket jedes Projekts; Theme-, Erweiterungs- und Satellitenpakete sind auf den jeweiligen NuGet-Seiten aufgeführt. Die hier nicht aufgeführten über 30 Pakete (FTP, Office-Erweiterungen, Protokolltreiber und mehr) sind in der [NewLifeX-Organisation](https://github.com/NewLifeX) und auf [newlifex.com](https://newlifex.com) verfügbar.
 
 ## Lizenz
 
@@ -192,7 +217,7 @@ MIT License
 
 <img src="https://newlifex.com/logo.png" width="48" align="right" alt="NewLife" />
 
-NewLife wurde 2002 gegründet und widmet sich seit mehr als zwei Jahrzehnten dem .NET- und IoT-Ökosystem, betreut fast 100 Open-Source-Projekte (34 davon Hauptprojekte) und liefert integrierte Hard- und Softwarelösungen für die Bereiche Energie, Logistik, Gesundheitswesen, Industrieautomation und Internet. Unser Leitspruch lautet „Lernen kennt kein Dienstalter – wer es beherrscht, wird zum Lehrmeister“.
+NewLife wurde 2002 gegründet und widmet sich seit mehr als zwei Jahrzehnten dem .NET- und IoT-Ökosystem, betreut fast 100 Open-Source-Projekte (44 davon Hauptprojekte) und liefert integrierte Hard- und Softwarelösungen für die Bereiche Energie, Logistik, Gesundheitswesen, Industrieautomation und Internet. Unser Leitspruch lautet „Lernen kennt kein Dienstalter – wer es beherrscht, wird zum Lehrmeister“.
 
 Die Open-Source-Komponenten wurden <!--nuget-total:start-->6.48M<!--nuget-total:end--> Mal von NuGet heruntergeladen (ökosystemweit, Stand 2026-10).
 

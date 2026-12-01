@@ -1,7 +1,7 @@
 # IMG-图像帧处理
 
-> 版本：v1.0 | 日期：2026-06-29
-> 需求对应：[需求文档](需求文档.md) 第 5 章 | 功能清单：[功能模块清单](功能模块清单.md)
+> 版本：v1.1 | 日期：2026-12-01
+> 需求对应：[需求文档](需求文档.md) 第 5 章 | 功能清单：[功能模块清单](模块清单.md) | 格式覆盖：[格式支持矩阵](格式支持矩阵.md)
 
 ---
 
@@ -14,6 +14,7 @@
 | 图像序列编码 | 从 `IEnumerable<VideoFrame>` 或图像文件序列生成视频 |
 | 运动检测 | 帧差法检测画面中的运动区域 |
 | 时间戳叠加 | 在帧上叠加 OSD 文本（时间/通道名等） |
+| 图像编解码桥接 | 图像格式由 NewLife.Imaging 提供，Video 只做 VideoFrame↔ImageFrame 转换 |
 
 ---
 
@@ -26,6 +27,8 @@
 | `FrameSequenceEncoder` | 帧序列生成视频 |
 | `MotionDetector` | 运动检测：帧差法 + 自适应阈值 + 连通域分析 |
 | `TimestampOverlay` | 时间戳叠加：在帧上绘制 OSD 文本 |
+| `VideoFrameExtensions` | `ToImage()`/`ToVideoFrame()`：VideoFrame 与 NewLife.Imaging 的 ImageFrame 互转 |
+| `SnapshotEncoder` | 快照输出门面：委托 NewLife.Imaging 编码图像格式，AVIF 可走 Imaging 系统库或 FFmpeg |
 
 ---
 
@@ -77,6 +80,8 @@ flowchart TD
 | 运动检测仅用 Y 平面 | Y 分量已包含亮度信息，跳过 UV 可减少 50% 计算量 |
 | 自适应阈值而非固定阈值 | 不同光照条件下固定阈值不稳定；基于帧差均值和方差的动态阈值更鲁棒 |
 | OSD 叠加为独立处理器 | 可插入 PROC 管线作为最后一个处理步骤 |
+| 图像编解码委托 NewLife.Imaging | 避免 Video/Imaging 两套图像编码器漂移；快照、缩略图、图像序列统一走桥接 |
+| 图像文件序列先解码再编码 | `FrameSequenceEncoder.EncodeFromFiles` 必须先用 Imaging 解码为帧；直接读文件字节会产出坏视频（FIX-IMG3） |
 
 ---
 

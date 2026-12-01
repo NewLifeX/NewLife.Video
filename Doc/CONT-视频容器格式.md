@@ -1,7 +1,7 @@
 # CONT-视频容器格式
 
-> 版本：v1.0 | 日期：2026-06-29
-> 需求对应：[需求文档](需求文档.md) 第 3 章 | 功能清单：[功能模块清单](功能模块清单.md)
+> 版本：v1.1 | 日期：2026-12-01
+> 需求对应：[需求文档](需求文档.md) 第 3 章 | 功能清单：[功能模块清单](模块清单.md) | 格式覆盖：[格式支持矩阵](格式支持矩阵.md)
 
 ---
 
@@ -14,6 +14,8 @@
 | 格式自动识别 | 根据文件扩展名和魔术字节自动选择读取器/写入器 |
 | 元数据管理 | 读取/写入视频宽度、高度、帧率、编码类型、时长等信息 |
 | 原始帧读写 | 无容器格式的原始 YUV/RGB 像素数据逐帧读写 |
+| MP4 变体兼容 | MOV/3GP/3G2/M4V 复用 ISO BMFF Box 模型，补 ftyp 品牌与扩展名路由 |
+| 长尾容器回退 | WMV/ASF、MPEG-1/2 PS、Ogg、MXF 经 FFmpeg 转码到常用容器，不做原生解析 |
 
 ---
 
@@ -32,6 +34,16 @@
 | `RawVideoReader` / `RawVideoWriter` | 原始视频帧读写器 | `Raw/` |
 
 > 每种容器格式自包含于独立的顶级目录（`Flv/`/`FMp4/`/`Avi/`/`Mkv/`/`Ts/`/`Raw/`），Reader/Writer 与基础设施代码同目录，未来可独立演进。
+
+**扩展组件（已实现）**：
+
+| 组件 | 说明 | 对应 |
+|---|---|---|
+| MOV/3GP/M4V 品牌兼容 | `Mp4Writer.GetBrands` 按扩展名生成 ftyp 品牌，工厂路由复用 MP4 读写器 | CONT-23 |
+| `FFmpegContainerConverter` | WMV/ASF、MPEG-1/2 PS、Ogg、MXF 转码到 MP4/FLV/TS/MKV | CONT-24 |
+| `Fmp4SegmentReader` | 解析 moov + moof/traf/trun/tfdt，输出 Annex-B 样本 | CONT-20 |
+| MP4/TS 音频轨 | `Mp4Writer.WriteAudioMetadata/WriteAudioFrame`、`Mp4AudioReader`、`TsAudioReader` | CONT-18/19 |
+| MP4 流式写入 | `Mp4Writer(path, true)` 增量写 mdat，尾部补 moov | CONT-21 |
 
 ---
 
@@ -154,6 +166,8 @@ public interface IVideoContainerWriter : IDisposable
 | `ReadFrame()` 返回 `VPacket` | 容器层不关心编码细节，返回统一数据包结构，与编解码引擎通过 VPacket 衔接 |
 | 工厂优先扩展名再魔术字节 | 扩展名命中最快；魔术字节兜底覆盖扩展名错误的情况 |
 | 容器读取器实现 `IDisposable` | 需要释放文件句柄和 Stream 资源 |
+| MOV/3GP 复用 MP4 而非重写 | ISO BMFF 主干一致，差异集中在 ftyp 品牌、轨道与少数 Box；复用可降低维护成本 |
+| 长尾容器不原生解析 | WMV/ASF/Ogg/MXF 场景少、维护成本高；经 FFmpeg 转码到常用容器，能力边界清晰 |
 
 ---
 

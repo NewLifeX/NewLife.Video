@@ -1,7 +1,7 @@
 # DEV-视频设备I/O
 
-> 版本：v1.0 | 日期：2026-06-29
-> 需求对应：[需求文档](需求文档.md) 第 6 章 | 功能清单：[功能模块清单](功能模块清单.md)
+> 版本：v1.1 | 日期：2026-12-01
+> 需求对应：[需求文档](需求文档.md) 第 6 章 | 功能清单：[功能模块清单](模块清单.md)
 
 ---
 
@@ -22,11 +22,13 @@
 |---|---|
 | `IVideoCaptureDevice` | 捕获设备接口：`Name` / `SupportedFormats` / `StartCapture()` / `StopCapture()` / `FrameCaptured` 事件 |
 | `VideoDeviceInfo` | 设备信息：名称、ID、支持的分辨率和帧率列表 |
-| `VideoDeviceManager` | 设备管理：枚举设备、获取设备详细信息和格式 |
+| `VideoDeviceManager` | 设备管理：枚举设备、获取设备详细信息和格式；`CreateDefault()` 装配默认后端 |
 | `IVideoBackend` | 后端适配器接口：枚举设备、创建采集器 |
 | `VideoBackendFactory` | 后端工厂：根据平台创建对应后端 |
-| `DirectShowBackend` | Windows DirectShow 后端 |
-| `V4L2Backend` | Linux V4L2 后端 |
+| `FFmpegCaptureDevice` | 采集实现：FFmpeg dshow/v4l2/avfoundation 输入 → rawvideo 整帧读取 |
+| `DirectShowBackend` | Windows DirectShow 后端（ffmpeg dshow 枚举与采集） |
+| `V4L2Backend` | Linux V4L2 后端（/dev/video* 与 sysfs 名称枚举，ffmpeg v4l2 采集） |
+| `AVFoundationBackend` | macOS AVFoundation 后端（ffmpeg avfoundation 枚举与采集） |
 
 ---
 
@@ -67,8 +69,9 @@ sequenceDiagram
 | 决策 | 理由 |
 |---|---|
 | 后端适配器模式 | 与 NewLife.Audio 的 `IAudioBackend` 模式一致；平台差异封装在具体后端 |
+| FFmpeg 采集线 | DirectShow/V4L2 后端只做设备枚举与设备创建，采集统一走 ffmpeg 管道（`FFmpegCaptureDevice`），避免 COM/ioctl 绑定与原生依赖 |
 | 事件驱动帧采集 | 摄像头帧到达是被动的，事件模型最自然；高频场景可加帧缓冲避免丢帧 |
-| 先 Win 后 Linux | Windows IoT 设备占多数；Linux V4L2 通过条件编译逐步支持 |
+| 先 Win 后 Linux | Windows IoT 设备占多数；Linux V4L2 与 macOS AVFoundation 已按同一 FFmpeg 采集线实现 |
 | 格式协商 | 设备支持的分辨率和帧率有限，需提供匹配/回退逻辑 |
 
 ---
