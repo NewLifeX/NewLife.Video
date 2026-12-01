@@ -7,5 +7,11 @@
     <File Path="README.md" />
   </Folder>
   <Project Path="NewLife.Video/NewLife.Video.csproj" />
+  <Project Path="NewLife.Video.Native/NewLife.Video.Native.csproj" />
+  <Project Path="NewLife.Video.Codec.X265/NewLife.Video.Codec.X265.csproj" />
+  <Project Path="NewLife.Video.Codec.VVC/NewLife.Video.Codec.VVC.csproj" />
+  <Project Path="NewLife.Video.Codec.AVS/NewLife.Video.Codec.AVS.csproj" />
+  <Project Path="NewLife.Video.Studio/NewLife.Video.Studio.csproj" />
+  <Project Path="Benchmark/NewLife.Video.Benchmark/NewLife.Video.Benchmark.csproj" />
   <Project Path="XUnitTest/XUnitTest.csproj" />
 </Solution>
