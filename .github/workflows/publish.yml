@@ -40,7 +40,18 @@ jobs:
           *) echo "::error::标签 $tag 与 csproj VersionPrefix $prefix 不一致"; exit 1 ;;
         esac
     - name: Get Version
-      run: echo "VERSION=$(date '+%Y.%m%d')" >> "$GITHUB_ENV"
+      # 包版本取标签里的日期段（发版日按北京时间），避免 UTC 跨日导致包版本与标签不一致；
+      # 手工触发没有标签时退回当天 UTC 日期
+      run: |
+        if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+          version="${GITHUB_REF_NAME#v}"
+          prefix=$(sed -n 's:.*<VersionPrefix>\(.*\)</VersionPrefix>.*:\1:p' NewLife.Video/NewLife.Video.csproj | head -1)
+          suffix="${version#"$prefix".}"
+        else
+          suffix="$(date '+%Y.%m%d')"
+        fi
+        echo "VERSION=$suffix" >> "$GITHUB_ENV"
+        echo "包版本后缀：$suffix"
     - name: Restore
       run: dotnet restore NewLife.Video/NewLife.Video.csproj
     - name: Build
