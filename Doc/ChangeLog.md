@@ -1,5 +1,61 @@
 # NewLife.Video 版本更新记录
 
+## v1.4.2026.1202 (2026-12-02)
+
+### 容器格式
+- **MPEG-PS 封装与解封装**：新增 PsMuxer/PsDemuxer，按 GB/T 28181 与 JT/T 1078 的 PS 负载重组 PES 帧，保留 PTS/DTS
+- **MP4 音频轨与流式写入**：新增 AudioTrackInfo、Mp4AudioReader 与 Mp4Writer 音频轨写入（mp4a/esds），支持边写边出的流式模式
+- **TS 音频轨读取**：新增 TsAudioReader，可从 TS 中提取 AAC 音频
+- **fMP4 分段读取**：新增 Fmp4SegmentReader，读取 CMAF/DASH 分段
+- **MOV/3GP/M4V 兼容**：复用 MP4 盒子模型并按扩展名生成对应 ftyp brand
+- **长尾容器回退**：新增 FFmpegContainerConverter，WMV/ASF/PS/Ogg/MXF 等统一走 FFmpeg 转换
+- **颜色信息 Box 与容器增强**：补齐 colr 读写，AVI/MKV/原始帧读写同步媒体信息
+- **FlvMuxer**：统一 AVCC 输出并按帧预分配缓冲，减少拷贝
+
+### 编解码
+- **通用 FFmpeg 适配 FFmpegGenericCodec**：覆盖 MPEG-2/MPEG-4/H.263/ProRes/DNxHD/VVC/AVS 等长尾编码，支持自定义编码器名
+- **硬件解码参数透传**：新增 FFmpegCodecOptions（解码器名/hwaccel/设备号/输出像素格式），补齐 d3d11va/dxva2、VideoToolbox、VAAPI 系统后端
+- **10/12-bit 高位深**：新增 P010/YUV420P10LE 等帧格式与到 RGB24 的转换
+- **参数集解析**：新增 VideoCodecConfig 与 MediaInfo 探测，可从码流提取 SPS/PPS/VPS 与媒体信息
+
+### 流媒体
+- **流分发中心 StreamHub**：多订阅者、有限队列、关键帧恢复与参数集缓存，自动断开慢客户端
+- **HTTP-FLV / WebSocket-FLV 服务**：轻量服务器支持 CORS，后进客户端从关键帧开始
+- **音频管道与音画同步**：新增 AudioPlayback 与 AvSyncController，RTCP SR 提供 NTP↔RTP 时钟映射
+- **HLS 拉流客户端**：HlsClient 支持 master/media playlist、EXT-X-MAP 与直播刷新
+- **RTSP 增强**：新增 RtspSdp/RtspAuth（Basic/Digest）与 RtspToWebSocketBridge，补齐 UDP/TCP interleaved
+- **StreamRecorder 录制**：按关键帧对齐轮转，支持按时长/大小/帧数切分与磁盘清理
+
+### 图像处理与设备
+- **色彩空间转换**：新增 ColorSpaceProcessor，支持 YUV420P/NV12 ↔ RGB24/BGRA32（BT.601）
+- **图像水印**：新增 ImageWatermarkOverlay，可在视频帧上叠加图片水印
+- **图像编码下沉 NewLife.Imaging**：PNG/GIF/WebP 与快照编码统一委托 Imaging，删除重复实现
+- **VideoFrame 互转**：新增 VideoFrameExtensions，打通 VideoFrame 与 Imaging 位图
+- **FFmpeg 摄像头实采**：新增 FFmpegCaptureDevice（dshow/v4l2）与 VideoBackendFactory 后端工厂
+
+### IoT 视频适配
+- **ONVIF 鉴权与事件订阅**：新增 OnvifSecurity（WS-UsernameToken + HTTP Digest）与 OnvifEventClient（PullPoint）
+- **GB28181 能力补齐**：目录查询、PTZ 控制、历史回放（MANSRTSP）与 XML 编解码
+
+### 原生编码包
+- **分层原生包**：新增 NewLife.Video.Native、Codec.X265、Codec.VVC、Codec.AVS 可选包，统一系统库探测与注册，主包保持零原生依赖
+- **一致性对拍**：原生包与托管/FFmpeg 路径的编解码结果对拍测试
+
+### 工程与文档
+- **目标框架新增 net11.0**
+- **性能基准**：新增 BenchmarkDotNet 基准工程与《性能基准》文档
+- **文档补齐**：新增《模块清单》《格式支持矩阵》，同步需求、架构与竞品报告
+- **AOT 冒烟扩展到 33 场景**，覆盖新增容器与流媒体入口
+- **CI**：升级 GitHub Actions，NuGet 发布改用 Trusted Publishing（OIDC），修正移动端冒烟目标框架评估
+- **本地化**：补齐新增消息的 10 种语言译文
+- **依赖升级**：NewLife.Core 12.1.2026.1201、NewLife.Imaging 1.0.2026.1201、NewLife.Audio 1.4.2026.1201
+
+### Bug 修复
+- **[fix]** 修正 ffprobe 参数构建与后端按类型选择解码器
+- **[fix]** 修复 MJPEG 灰度编码与解码必失败、图像序列解码
+- **[fix]** 修复 AVI/MKV/原始帧读写媒体信息与帧处理偏差
+
+---
 ## v1.3.2026.1024 (2026-10-24)
 
 ### 多语言本地化

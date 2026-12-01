@@ -5,7 +5,7 @@
     <Description>Video codecs, container formats, frame processing, streaming media and IoT video adaptation.</Description>
     <Company>新生命开发团队</Company>
     <Copyright>©2002-2026 新生命开发团队</Copyright>
-    <VersionPrefix>1.3</VersionPrefix>
+    <VersionPrefix>1.4</VersionPrefix>
     <VersionSuffix>$([System.DateTime]::Now.ToString(`yyyy.MMdd`))</VersionSuffix>
     <Version>$(VersionPrefix).$(VersionSuffix)</Version>
     <FileVersion>$(Version)</FileVersion>
@@ -32,8 +32,8 @@
     <PackageIcon>leaf.png</PackageIcon>
     <RepositoryUrl>https://github.com/NewLifeX/NewLife.Video</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
-    <PackageTags>视频;Video;H264;H265;MJPEG;RTSP;RTMP;ONVIF;Studio;AAC;fMP4;GIF;新生命团队;NewLife;$(AssemblyName)</PackageTags>
-    <PackageReleaseNotes>运行时词表扩展到 11 种语言并新增带前缀日志，异常与运行期消息全量本地化；库侧启用 AOT 兼容（net8.0/net10.0 分析器 0 告警）并新增 AotSmoke 冒烟工程；新增 Android/iOS 移动端冒烟与 riscv64/s390x 指令集校验；单元测试覆盖 win-x64/linux-x64/linux-arm64/loongarch64 与 net8.0/net10.0；修复 Mp4Writer 样本偏移与帧格式，产出的 MP4 可被标准工具解析；修复 AMF0 对象结束标记未写入流；依赖升级到 NewLife.Core 12</PackageReleaseNotes>
+    <PackageTags>视频;Video;H264;H265;MJPEG;RTSP;RTMP;HLS;HTTP-FLV;MPEG-PS;GB28181;ONVIF;Studio;AAC;fMP4;GIF;新生命团队;NewLife;$(AssemblyName)</PackageTags>
+    <PackageReleaseNotes>新增 MPEG-PS 封装解封装、TS/MP4 音频轨与 fMP4 分段读取，补齐 MOV/3GP 与颜色信息；新增流分发中心与 HTTP-FLV/WebSocket-FLV 服务，播放器补齐音频管道、音画同步、HLS 拉流与 RTSP/RTCP；新增通用 FFmpeg 适配与硬件解码参数透传，支持 10/12bit 高位深帧格式；新增 Native/X265/VVC/AVS 可选原生包与统一注册；ONVIF 补齐鉴权与事件订阅，GB28181 补齐目录、PTZ 与历史回放；摄像头采集改走 FFmpeg dshow/v4l2，新增色彩空间转换与图像水印并将图像编码下沉 NewLife.Imaging；目标框架新增 net11.0，新增 BenchmarkDotNet 基准与 33 场景 AOT 冒烟；依赖升级到 NewLife.Core 12.1.2026.1201、NewLife.Imaging 1.0.2026.1201、NewLife.Audio 1.4.2026.1201</PackageReleaseNotes>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
@@ -43,13 +43,13 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.402">
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.100">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="NewLife.Audio" Version="1.4.2026.1201" />
     <PackageReference Include="NewLife.Core" Version="12.1.2026.1201" />
-    <PackageReference Include="NewLife.Imaging" Version="1.0.2026.1130" />
+    <PackageReference Include="NewLife.Imaging" Version="1.0.2026.1201" />
   </ItemGroup>
 
   <ItemGroup>
