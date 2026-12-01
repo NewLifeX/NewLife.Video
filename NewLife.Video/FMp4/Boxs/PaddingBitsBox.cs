@@ -5,19 +5,31 @@ namespace NewLife.Video.FMp4;
     /// <summary>填充位 Box。记录每个样本的填充位信息</summary>
     public class PaddingBitsBox : FullBox, IFmp4MessagePackFormatter
     {
+        /// <summary>初始化 PaddingBitsBox 实例</summary>
+        /// <param name="version">版本号</param>
+        /// <param name="flags">标志位</param>
         public PaddingBitsBox(Byte version = 0, UInt32 flags = 0) : base("padb", version, flags) { }
 
+        /// <summary>获取或设置样本数量</summary>
         public UInt32 SampleCount { get; set; }
+        /// <summary>获取或设置填充位信息集合</summary>
         public List<PaddingBitsInfo> PaddingBitsInfos { get; set; }
 
+        /// <summary>填充位信息</summary>
         public class PaddingBitsInfo
         {
+            /// <summary>获取或设置保留字段 1</summary>
             public Boolean Reserved1 { get; set; }
+            /// <summary>获取或设置填充字节 1</summary>
             public Byte Pad1 { get; set; }
+            /// <summary>获取或设置保留字段 2</summary>
             public Boolean Reserved2 { get; set; }
+            /// <summary>获取或设置填充字节 2</summary>
             public Byte Pad2 { get; set; }
         }
 
+        /// <summary>将当前对象序列化到缓冲区</summary>
+        /// <param name="writer">目标写入器</param>
         public void ToBuffer(ref Fmp4MessagePackWriter writer)
         {
             Start(ref writer);

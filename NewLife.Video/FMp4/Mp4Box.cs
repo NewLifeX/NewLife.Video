@@ -6,6 +6,8 @@ namespace NewLife.Video.FMp4;
     {
         private const Int32 FixedSizeLength = 4;
 
+        /// <summary>初始化 Mp4Box 实例</summary>
+        /// <param name="boxType">参数 boxType</param>
         public Mp4Box(String boxType) => BoxType = boxType;
 
         /// <summary>盒子大小</summary>

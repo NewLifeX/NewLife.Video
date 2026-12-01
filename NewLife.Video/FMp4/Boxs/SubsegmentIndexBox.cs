@@ -5,13 +5,18 @@ namespace NewLife.Video.FMp4;
     /// <summary>子分段索引 Box。定义子分段的范围信息</summary>
     public class SubsegmentIndexBox : FullBox, IFmp4MessagePackFormatter
     {
+        /// <summary>初始化 SubsegmentIndexBox 实例</summary>
+        /// <param name="version">版本号</param>
+        /// <param name="flags">标志位</param>
         public SubsegmentIndexBox(Byte version = 0, UInt32 flags = 0) : base("ssix", version, flags) { }
 
+        /// <summary>获取或设置子分段数量</summary>
         public UInt32 SubSegmentCount { get; set; }
 
         /// <summary>length:SubSegmentCount</summary>
         public List<SubsegmentIndexInfo> SubsegmentIndexInfos { get; set; }
 
+        /// <summary>子分段索引信息</summary>
         public class SubsegmentIndexInfo
         {
             /// <summary>条目数</summary>
@@ -20,6 +25,7 @@ namespace NewLife.Video.FMp4;
             /// <summary>length:RangesCount</summary>
             public List<SubsegmentRangeInfo> SubsegmentRangeInfos { get; set; } = new List<SubsegmentRangeInfo>();
 
+            /// <summary>子分段范围信息</summary>
             public class SubsegmentRangeInfo
             {
                 /// <summary>32 - 8</summary>
@@ -30,6 +36,8 @@ namespace NewLife.Video.FMp4;
             }
         }
 
+        /// <summary>将当前对象序列化到缓冲区</summary>
+        /// <param name="writer">目标写入器</param>
         public void ToBuffer(ref Fmp4MessagePackWriter writer)
         {
             Start(ref writer);

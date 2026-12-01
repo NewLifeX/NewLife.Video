@@ -21,6 +21,8 @@ namespace NewLife.Video.FMp4;
         /// </summary>
         public List<SampleDependencyType> SampleDependencyTypes { get; set; }
 
+        /// <summary>将当前对象序列化到缓冲区</summary>
+        /// <param name="writer">目标写入器</param>
         public void ToBuffer(ref Fmp4MessagePackWriter writer)
         {
             Start(ref writer);
@@ -39,13 +41,19 @@ namespace NewLife.Video.FMp4;
             End(ref writer);
         }
 
+        /// <summary>样本依赖类型</summary>
         public class SampleDependencyType
         {
+            /// <summary>是否前置样本</summary>
             public Byte IsLeading { get; set; }
+            /// <summary>获取或设置样本依赖关系</summary>
             public Byte SampleDependsOn { get; set; }
+            /// <summary>获取或设置样本被依赖关系</summary>
             public Byte SampleIsDependedOn { get; set; }
+            /// <summary>获取或设置样本是否冗余</summary>
             public Byte SampleHasRedundancy { get; set; }
             //public byte DegradPrio { get; set; }
+            /// <summary>是否非同步样本</summary>
             public Byte IsNonSync { get; set; }
             //public byte PaddingValue { get; set; }
         }

@@ -10,10 +10,14 @@ namespace NewLife.Video.FMp4;
         /// <param name="flags"></param>
         public CompositionOffsetBox(Byte version = 0, UInt32 flags = 0) : base("ctts", version, flags) { }
 
+        /// <summary>获取或设置条目数量</summary>
         public UInt32 EntryCount { get; set; }
 
+        /// <summary>获取或设置合成偏移信息集合</summary>
         public List<CompositionOffsetInfo> CompositionOffsetInfos { get; set; }
 
+        /// <summary>将当前对象序列化到缓冲区</summary>
+        /// <param name="writer">目标写入器</param>
         public void ToBuffer(ref Fmp4MessagePackWriter writer)
         {
             Start(ref writer);
@@ -42,10 +46,13 @@ namespace NewLife.Video.FMp4;
             End(ref writer);
         }
 
+        /// <summary>合成偏移信息</summary>
         public class CompositionOffsetInfo
         {
+            /// <summary>获取或设置样本数量</summary>
             public UInt32 SampleCount { get; set; }
 
+            /// <summary>获取或设置样本偏移</summary>
             public UInt32 SampleOffset { get; set; }
 
             /// <summary>

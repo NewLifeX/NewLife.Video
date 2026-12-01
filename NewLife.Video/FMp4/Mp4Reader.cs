@@ -28,7 +28,6 @@ public class Mp4Reader : IVideoContainerReader
     private readonly List<Int64> _sampleTimestamps = [];
     private Int32 _timeScale;
     private Int32 _defaultSampleSize;
-    private Int32 _samplesPerChunk;
     private Boolean _tablesParsed;
 
     /// <summary>视频编码类型</summary>
@@ -89,8 +88,9 @@ public class Mp4Reader : IVideoContainerReader
                     ParseMoov(boxEnd);
                     break;
                 case "mdat":
-                    _tablesParsed = true;
-                    return; // 找到 mdat，停止解析
+                    // moov 已解析（普通 MP4）时停止；流式写入的 moov 在文件尾部，需继续扫描
+                    if (_tablesParsed) return;
+                    break;
             }
 
             // 跳到盒末尾
@@ -102,7 +102,7 @@ public class Mp4Reader : IVideoContainerReader
     private (Int64 Size, String Type) ReadBoxHeader()
     {
         var header = new Byte[8];
-        if (_stream.Read(header, 0, 8) < 8)
+        if (_stream.ReadAtLeast(header, 0, 8, 8, false) < 8)
             return (0, null);
 
         var reader = new SpanReader(header) { IsLittleEndian = false };
@@ -113,7 +113,7 @@ public class Mp4Reader : IVideoContainerReader
         if (size == 1)
         {
             var extSize = new Byte[8];
-            _stream.Read(extSize, 0, 8);
+            _stream.ReadExactly(extSize, 0, 8);
             var extReader = new SpanReader(extSize) { IsLittleEndian = false };
             size = extReader.ReadInt64();
         }
@@ -128,7 +128,7 @@ public class Mp4Reader : IVideoContainerReader
     private void ParseFtyp()
     {
         var majorBrand = new Byte[4];
-        _stream.Read(majorBrand, 0, 4);
+        _stream.ReadExactly(majorBrand, 0, 4);
         // 忽略 minor version 和 compatible brands
     }
 
@@ -141,14 +141,61 @@ public class Mp4Reader : IVideoContainerReader
 
             var boxEnd = _stream.Position - 8 + box.Size;
 
-            if (box.Type == "trak")
+            if (box.Type == "trak" && IsVideoTrak(boxEnd))
             {
                 ParseTrak(boxEnd);
+                _tablesParsed = true;
             }
 
             if (_stream.Position < boxEnd)
                 _stream.Seek(boxEnd, SeekOrigin.Begin);
         }
+    }
+
+    /// <summary>通过 mdia/hdlr 判断是否为视频轨（跳过音频轨，避免覆盖视频样本表）</summary>
+    private Boolean IsVideoTrak(Int64 endOffset)
+    {
+        var start = _stream.Position;
+        var result = true; // 无法判定时按视频轨处理，保持旧文件兼容
+        try
+        {
+            while (_stream.Position < endOffset - 8)
+            {
+                var box = ReadBoxHeader();
+                if (box.Size <= 0) break;
+                var boxEnd = _stream.Position - 8 + box.Size;
+
+                if (box.Type == "mdia")
+                {
+                    while (_stream.Position < boxEnd - 8)
+                    {
+                        var inner = ReadBoxHeader();
+                        if (inner.Size <= 0) break;
+                        var innerEnd = _stream.Position - 8 + inner.Size;
+
+                        if (inner.Type == "hdlr")
+                        {
+                            // 兼容标准（version/flags + pre_defined + handler_type）与历史非标准布局
+                            var header = new Byte[16];
+                            var read = _stream.ReadAtLeast(header, 0, header.Length, header.Length, false);
+                            var text = System.Text.Encoding.ASCII.GetString(header, 0, read);
+                            if (text.Contains("vide")) return true;
+                            if (text.Contains("soun")) return false;
+                            return true;
+                        }
+
+                        if (_stream.Position < innerEnd) _stream.Seek(innerEnd, SeekOrigin.Begin);
+                    }
+                }
+
+                if (_stream.Position < boxEnd) _stream.Seek(boxEnd, SeekOrigin.Begin);
+            }
+        }
+        finally
+        {
+            _stream.Seek(start, SeekOrigin.Begin);
+        }
+        return result;
     }
 
     private void ParseTrak(Int64 endOffset)
@@ -256,7 +303,7 @@ public class Mp4Reader : IVideoContainerReader
     private void ParseMdhd()
     {
         var data = new Byte[20];
-        _stream.Read(data, 0, data.Length);
+        _stream.ReadExactly(data, 0, data.Length);
         // version(1) + flags(3) + creation(4) + modification(4)
         var reader = new SpanReader(data) { IsLittleEndian = false };
         reader.ReadBytes(12);
@@ -270,18 +317,18 @@ public class Mp4Reader : IVideoContainerReader
     private void ParseStsd(Int64 endOffset)
     {
         var data = new Byte[4];
-        _stream.Read(data, 0, 4); // version + flags
-        _stream.Read(data, 0, 4); // entry count
+        _stream.ReadExactly(data, 0, 4); // version + flags
+        _stream.ReadExactly(data, 0, 4); // entry count
 
         // 读取第一个条目
         var entryHeader = new Byte[8];
-        _stream.Read(entryHeader, 0, 8);
+        _stream.ReadExactly(entryHeader, 0, 8);
         var entryReader = new SpanReader(entryHeader) { IsLittleEndian = false };
         var entrySize = (Int32)entryReader.ReadUInt32();
         var entryType = System.Text.Encoding.ASCII.GetString(entryHeader, 4, 4);
 
         var entryData = new Byte[entrySize - 8];
-        _stream.Read(entryData, 0, entryData.Length);
+        _stream.ReadExactly(entryData, 0, entryData.Length);
 
         switch (entryType)
         {
@@ -315,8 +362,8 @@ public class Mp4Reader : IVideoContainerReader
     {
         var buf = new Byte[8]; // 循环外分配，复用
         var data = new Byte[4];
-        _stream.Read(data, 0, 4); // version + flags
-        _stream.Read(data, 0, 4); // entry count
+        _stream.ReadExactly(data, 0, 4); // version + flags
+        _stream.ReadExactly(data, 0, 4); // entry count
         var countReader = new SpanReader(data) { IsLittleEndian = false };
         var entryCount = (Int32)countReader.ReadUInt32();
 
@@ -325,7 +372,7 @@ public class Mp4Reader : IVideoContainerReader
 
         for (var i = 0; i < entryCount && i < 1000; i++)
         {
-            _stream.Read(buf, 0, 8);
+            _stream.ReadExactly(buf, 0, 8);
             var reader = new SpanReader(buf) { IsLittleEndian = false };
             var sampleCount = (Int32)reader.ReadUInt32();
             var sampleDelta = (Int32)reader.ReadUInt32();
@@ -344,8 +391,8 @@ public class Mp4Reader : IVideoContainerReader
     private void ParseStco(Int64 endOffset, Boolean is64)
     {
         var data = new Byte[4];
-        _stream.Read(data, 0, 4); // version + flags
-        _stream.Read(data, 0, 4); // entry count
+        _stream.ReadExactly(data, 0, 4); // version + flags
+        _stream.ReadExactly(data, 0, 4); // entry count
         var countReader = new SpanReader(data) { IsLittleEndian = false };
         var entryCount = (Int32)countReader.ReadUInt32();
 
@@ -355,13 +402,13 @@ public class Mp4Reader : IVideoContainerReader
         {
             if (is64)
             {
-                _stream.Read(buf, 0, 8);
+                _stream.ReadExactly(buf, 0, 8);
                 var reader = new SpanReader(buf) { IsLittleEndian = false };
                 _chunkOffsets.Add(reader.ReadInt64());
             }
             else
             {
-                _stream.Read(buf, 0, 4);
+                _stream.ReadExactly(buf, 0, 4);
                 var reader = new SpanReader(buf) { IsLittleEndian = false };
                 _chunkOffsets.Add(reader.ReadUInt32());
             }
@@ -371,12 +418,12 @@ public class Mp4Reader : IVideoContainerReader
     private void ParseStsz(Int64 endOffset)
     {
         var data = new Byte[8];
-        _stream.Read(data, 0, 8); // version + flags + default size
+        _stream.ReadExactly(data, 0, 8); // version + flags + default size
         var hdrReader = new SpanReader(data) { IsLittleEndian = false };
         hdrReader.ReadBytes(4);
         _defaultSampleSize = (Int32)hdrReader.ReadUInt32();
 
-        _stream.Read(data, 0, 4); // entry count
+        _stream.ReadExactly(data, 0, 4); // entry count
         var countReader = new SpanReader(data) { IsLittleEndian = false };
         var entryCount = (Int32)countReader.ReadUInt32();
 
@@ -386,7 +433,7 @@ public class Mp4Reader : IVideoContainerReader
             var sizeBuf = new Byte[4]; // 循环外分配，复用
             for (var i = 0; i < entryCount && i < 10000; i++)
             {
-                _stream.Read(sizeBuf, 0, 4);
+                _stream.ReadExactly(sizeBuf, 0, 4);
                 var reader = new SpanReader(sizeBuf) { IsLittleEndian = false };
                 _sampleSizes.Add((Int32)reader.ReadUInt32());
             }
@@ -406,14 +453,14 @@ public class Mp4Reader : IVideoContainerReader
 
             // 读取 NAL 长度前缀 (4字节，大端)
             var lenBytes = new Byte[4];
-            if (_stream.Read(lenBytes, 0, 4) < 4) return null;
+            if (_stream.ReadAtLeast(lenBytes, 0, 4, 4, false) < 4) return null;
             var lenReader = new SpanReader(lenBytes) { IsLittleEndian = false };
             var nalLength = (Int32)lenReader.ReadUInt32();
 
             if (nalLength <= 0 || nalLength > 10 * 1024 * 1024) return null;
 
             var nalData = new Byte[nalLength];
-            var read = _stream.Read(nalData, 0, nalLength);
+            var read = _stream.ReadAtLeast(nalData, 0, nalLength, nalLength, false);
             if (read <= 0) return null;
 
             var packet = new VPacket

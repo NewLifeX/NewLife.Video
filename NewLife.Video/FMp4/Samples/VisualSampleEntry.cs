@@ -8,30 +8,42 @@ namespace NewLife.Video.FMp4.Samples;
         /// <param name="boxType"></param>
         public VisualSampleEntry(String boxType) : base(boxType) { }
 
+        /// <summary>获取或设置预定义字段 1</summary>
         public UInt16 PreDefined1 { get; set; }
 
+        /// <summary>获取或设置保留字段 1</summary>
         public UInt16 Reserved1 { get; set; }
 
+        /// <summary>获取或设置预定义字段 2</summary>
         public UInt32[] PreDefined2 { get; set; } = new UInt32[3];
 
+        /// <summary>获取或设置宽度</summary>
         public UInt16 Width { get; set; }
 
+        /// <summary>获取或设置高度</summary>
         public UInt16 Height { get; set; }
 
+        /// <summary>获取或设置水平分辨率</summary>
         public UInt32 HorizreSolution { get; set; } = 0x00480000;
 
+        /// <summary>获取或设置垂直分辨率</summary>
         public UInt32 VertreSolution { get; set; } = 0x00480000;
 
+        /// <summary>获取或设置保留字段 3</summary>
         public UInt32 Reserved3 { get; set; }
 
+        /// <summary>获取或设置已接收帧数</summary>
         public UInt16 FrameCount { get; set; } = 1;
 #if DEBUG
         public String CompressorName { get; set; }
 #else
+    /// <summary>获取或设置压缩器名称</summary>
     public String CompressorName { get; set; } = "NewLife.Video";
 #endif
+        /// <summary>获取或设置位深</summary>
         public UInt16 Depth { get; set; } = 0x0018;
 
+        /// <summary>获取或设置预定义字段 3</summary>
         public UInt16 PreDefined3 { get; set; } = 0x1111;
 
         /// <summary>

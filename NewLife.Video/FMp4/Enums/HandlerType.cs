@@ -1,4 +1,5 @@
 namespace NewLife.Video.FMp4.Enums;
+    /// <summary>处理器类型</summary>
     public enum HandlerType
     {
         /// <summary>null</summary>

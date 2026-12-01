@@ -24,6 +24,7 @@ namespace NewLife.Video.FMp4;
         {
         }
 
+        /// <summary>获取或设置轨道 ID</summary>
         public UInt32 TrackID { get; set; }
 
         #region  all the following are optional fields
@@ -50,6 +51,8 @@ namespace NewLife.Video.FMp4;
         /// </summary>
         public UInt32 DefaultSampleFlags { get; set; }
         #endregion
+        /// <summary>将当前对象序列化到缓冲区</summary>
+        /// <param name="writer">目标写入器</param>
         public void ToBuffer(ref Fmp4MessagePackWriter writer)
         {
             Start(ref writer);

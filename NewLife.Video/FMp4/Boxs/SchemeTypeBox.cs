@@ -5,17 +5,26 @@ namespace NewLife.Video.FMp4;
     /// <summary>方案类型 Box。标识保护方案的类型和版本</summary>
     public class SchemeTypeBox : FullBox, IFmp4MessagePackFormatter
     {
+        /// <summary>初始化 SchemeTypeBox 实例</summary>
+        /// <param name="version">版本号</param>
+        /// <param name="flags">标志位</param>
         public SchemeTypeBox(Byte version, UInt32 flags) : base("schm", version, flags) { }
 
+        /// <summary>初始化 SchemeTypeBox 实例</summary>
+        /// <param name="flags">标志位</param>
         public SchemeTypeBox(UInt32 flags) : this(0, flags) { }
 
+        /// <summary>获取或设置方案类型</summary>
         public UInt32 SchemeType { get; set; }
 
+        /// <summary>获取或设置方案版本</summary>
         public UInt32 SchemeVersion { get; set; }
 
-        /// <summary>if (flags & 0x000001) UTF-8</summary>
+        /// <summary>方案 URI。仅当 flags 的最低位为 1 时存在，UTF-8 编码</summary>
         public String SchemeUri { get; set; }
 
+        /// <summary>将当前对象序列化到缓冲区</summary>
+        /// <param name="writer">目标写入器</param>
         public void ToBuffer(ref Fmp4MessagePackWriter writer)
         {
             Start(ref writer);

@@ -1,8 +1,6 @@
 namespace NewLife.Video.FMp4.Buffers;
 
-/// <summary>
-/// <see cref="System.Buffers.Writer"/>
-/// </summary>
+/// <summary>fMP4 缓冲区写入器。基于 Span&lt;Byte&gt; 的大端写入，零分配</summary>
 internal ref partial struct Fmp4BufferWriter
 {
     private readonly Span<Byte> _buffer;

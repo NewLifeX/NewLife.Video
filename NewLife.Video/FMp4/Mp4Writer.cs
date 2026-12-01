@@ -10,9 +10,10 @@ namespace NewLife.Video.FMp4;
 /// 帧数据暂存内存，Dispose 时一次性写入文件。
 /// 高吞吐场景建议分片 MP4 (fMP4)。
 /// </remarks>
-public class Mp4Writer : IVideoContainerWriter
+public partial class Mp4Writer : IVideoContainerWriter
 {
     private readonly String _filePath;
+    private readonly Boolean _streaming;
     private Int32 _width;
     private Int32 _height;
     private VideoTypes _codecType;
@@ -23,43 +24,81 @@ public class Mp4Writer : IVideoContainerWriter
     private readonly List<UInt32> _frameSizes = [];
     private readonly List<UInt32> _frameDts = [];
     private readonly List<Int32> _keyFrameIndices = [];
+    private readonly List<Int64> _sampleOffsets = [];
     private Int32 _count;
     private Boolean _disposed;
+
+    private FileStream _stream;
+    private Int64 _mdatSizePos;
 
     private Byte[] _sps;
     private Byte[] _pps;
     private Byte[] _vps;
+    private Byte[] _decoderConfiguration;
     private Boolean _paramsExtracted;
 
     private readonly List<Int64> _stcoPositions = [];
 
-    public Mp4Writer(String filePath) => _filePath = filePath;
+    /// <summary>创建 MP4 写入器（内存模式，Dispose 时一次性落盘）</summary>
+    /// <param name="filePath">输出文件路径</param>
+    public Mp4Writer(String filePath) : this(filePath, false) { }
 
+    /// <summary>创建 MP4 写入器</summary>
+    /// <param name="filePath">输出文件路径</param>
+    /// <param name="streaming">true 时边写帧边落盘（ftyp+mdat 增量写入，结束时补写 moov），适合长时间录像</param>
+    public Mp4Writer(String filePath, Boolean streaming)
+    {
+        _filePath = filePath;
+        _streaming = streaming;
+    }
+
+    /// <summary>是否流式写入模式</summary>
+    public Boolean IsStreaming => _streaming;
+
+    /// <summary>写入视频元数据</summary>
+    /// <param name="width">视频宽度</param>
+    /// <param name="height">视频高度</param>
+    /// <param name="codecType">视频编码类型</param>
+    /// <param name="frameRate">帧率</param>
     public void WriteMetadata(Int32 width, Int32 height, VideoTypes codecType, Double frameRate)
+        => WriteMetadata(width, height, codecType, frameRate, null);
+
+    /// <summary>写入视频元数据</summary>
+    /// <param name="width">视频宽度</param>
+    /// <param name="height">视频高度</param>
+    /// <param name="codecType">视频编码类型</param>
+    /// <param name="frameRate">帧率</param>
+    /// <param name="decoderConfiguration">解码器配置记录（AV1 的 av1C 等）；为空时按编码类型生成默认值</param>
+    public void WriteMetadata(Int32 width, Int32 height, VideoTypes codecType, Double frameRate, Byte[] decoderConfiguration)
     {
         _width = width;
         _height = height;
         _codecType = codecType;
         _frameRate = frameRate;
         _timeScale = (Int32)(frameRate * 1000);
+        _decoderConfiguration = decoderConfiguration is { Length: > 0 } ? decoderConfiguration : null;
+
+        if (_streaming) StartStreaming();
     }
 
+    /// <summary>写入视频帧</summary>
+    /// <param name="packet">编码数据包</param>
     public void WriteFrame(VPacket packet)
     {
         if (packet?.Data == null) return;
         var data = packet.Data.ToArray();
 
-        // 从首个关键帧提取参数集
-        if (!_paramsExtracted && packet.IsKeyFrame)
+        // 从首个关键帧提取参数集（仅 H.264/H.265 需要）
+        if (!_paramsExtracted && packet.IsKeyFrame && _codecType is VideoTypes.H264 or VideoTypes.H265)
         {
             ExtractParameterSets(data);
             _paramsExtracted = true;
         }
 
         // Annex-B 转长度前缀样本；参数集已完整进入 avcC/hvcC 时从样本中剔除
-        var sample = BuildAvccSample(data);
+        // AV1/VP9 样本为原始帧数据，直接写入
+        var sample = _codecType is VideoTypes.H264 or VideoTypes.H265 ? BuildAvccSample(data) : data;
 
-        _frames.Add(sample);
         _frameSizes.Add((UInt32)sample.Length);
 
         if (packet.IsKeyFrame)
@@ -67,16 +106,28 @@ public class Mp4Writer : IVideoContainerWriter
 
         var delta = _timeScale > 0 ? (UInt32)(_timeScale / _frameRate) : 3000u;
         _frameDts.Add((UInt32)(_count * delta));
+
+        if (_streaming)
+            AppendStreamingSample(sample, false);
+        else
+            _frames.Add(sample);
+
         _count++;
     }
 
-    public void Flush() { }
+    /// <summary>刷新缓冲区</summary>
+    public void Flush() => _stream?.Flush();
 
+    /// <summary>释放资源；内存模式下此时写入文件，流式模式下补写 moov</summary>
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
-        WriteFile();
+
+        if (_streaming)
+            FinishStreaming();
+        else
+            WriteFile();
     }
 
     private void WriteFile()
@@ -386,10 +437,32 @@ public class Mp4Writer : IVideoContainerWriter
 
     private void WriteFtyp(FileStream fs)
     {
+        var (major, brands) = GetBrands(Path.GetExtension(_filePath));
+
         B(fs, "ftyp");
-        A(fs, "isom"); U4(fs, 512);
-        A(fs, "isom"); A(fs, "iso2"); A(fs, "avc1"); A(fs, "mp41");
+        A(fs, major); U4(fs, 512);
+        foreach (var brand in brands) A(fs, brand);
         E(fs);
+    }
+
+    /// <summary>按文件扩展名选择 ftyp 主品牌与兼容品牌（MOV/3GP/M4V 复用 MP4 结构）</summary>
+    /// <param name="ext">文件扩展名（含点）</param>
+    /// <returns>主品牌与兼容品牌列表</returns>
+    public static (String Major, String[] Brands) GetBrands(String ext)
+    {
+        switch (ext?.ToLowerInvariant())
+        {
+            case ".mov":
+                return ("qt  ", ["qt  "]);
+            case ".3gp":
+                return ("3gp4", ["3gp4", "3gp5", "isom"]);
+            case ".3g2":
+                return ("3g2a", ["3g2a", "isom"]);
+            case ".m4v":
+                return ("M4V ", ["M4V ", "M4VH", "M4VP", "mp42", "isom"]);
+            default:
+                return ("isom", ["isom", "iso2", "avc1", "mp41", "mp42"]);
+        }
     }
 
     private void WriteMoov(FileStream fs)
@@ -397,6 +470,7 @@ public class Mp4Writer : IVideoContainerWriter
         B(fs, "moov");
         WriteMvhd(fs);
         WriteTrak(fs);
+        if (HasAudioTrack) WriteAudioTrak(fs);
         E(fs);
     }
 
@@ -456,7 +530,7 @@ public class Mp4Writer : IVideoContainerWriter
     private void WriteHdlr(FileStream fs)
     {
         B(fs, "hdlr");
-        U4(fs, 0); A(fs, "vide"); Z(fs, 12);
+        U4(fs, 0); U4(fs, 0); A(fs, "vide"); Z(fs, 12);
         A(fs, "VideoHandler"); fs.WriteByte(0);
         E(fs);
     }
@@ -480,12 +554,29 @@ public class Mp4Writer : IVideoContainerWriter
     {
         B(fs, "stbl");
 
-        // stsd — 写入 VisualSampleEntry + avcC/hvcC 配置盒
-        var configRecord = BuildDecoderConfigurationRecord();
+        // stsd — 按编码类型写入对应的 SampleEntry 与配置盒
+        var configRecord = _codecType switch
+        {
+            VideoTypes.AV1 => _decoderConfiguration ?? BuildAv1ConfigurationRecord(),
+            VideoTypes.VP9 => _decoderConfiguration ?? BuildVp9ConfigurationRecord(),
+            _ => BuildDecoderConfigurationRecord(),
+        };
         var configBoxSize = configRecord != null ? 8 + configRecord.Length : 0; // 4(size)+4(type)+data
         // H.265 仅当参数集完整进入 hvcC 时使用 hvc1；否则用 hev1（允许样本内带参数集）
-        var codecFourCc = _codecType == VideoTypes.H265 ? (HasConfigParameterSets() ? "hvc1" : "hev1") : "avc1";
-        var configBoxFourCc = _codecType == VideoTypes.H265 ? "hvcC" : "avcC";
+        var codecFourCc = _codecType switch
+        {
+            VideoTypes.AV1 => "av01",
+            VideoTypes.VP9 => "vp09",
+            VideoTypes.H265 => HasConfigParameterSets() ? "hvc1" : "hev1",
+            _ => "avc1",
+        };
+        var configBoxFourCc = _codecType switch
+        {
+            VideoTypes.AV1 => "av1C",
+            VideoTypes.VP9 => "vpcC",
+            VideoTypes.H265 => "hvcC",
+            _ => "avcC",
+        };
         var entrySize = 86 + configBoxSize; // VisualSampleEntry(86) + config box
 
         B(fs, "stsd"); U4(fs, 0); U4(fs, 1);
@@ -520,10 +611,21 @@ public class Mp4Writer : IVideoContainerWriter
         foreach (var s in _frameSizes) U4(fs, s);
         E(fs);
 
-        // stco — 先写占位偏移，mdat 写入后回填绝对文件偏移
+        // stco — 内存模式先写占位偏移（mdat 写入后回填）；流式模式偏移已确定
         _stcoPositions.Clear();
         B(fs, "stco"); U4(fs, 0); U4(fs, (UInt32)_frameSizes.Count);
-        foreach (var s in _frameSizes) { _stcoPositions.Add(fs.Position); U4(fs, 0); }
+        for (var i = 0; i < _frameSizes.Count; i++)
+        {
+            if (_streaming)
+            {
+                U4(fs, (UInt32)_sampleOffsets[i]);
+            }
+            else
+            {
+                _stcoPositions.Add(fs.Position);
+                U4(fs, 0);
+            }
+        }
         E(fs);
 
         // stsc
@@ -538,14 +640,48 @@ public class Mp4Writer : IVideoContainerWriter
         E(fs);
     }
 
+    /// <summary>构建默认 AV1CodecConfigurationRecord（AV1 profile 0 / level 0 / 8bit 4:2:0）</summary>
+    /// <returns>4 字节 av1C 记录</returns>
+    /// <remarks>仅覆盖常见软解场景；特殊 profile/level 需调用方通过 WriteMetadata 传入实测配置。</remarks>
+    public static Byte[] BuildAv1ConfigurationRecord() =>
+    [
+        0x81, // marker=1, version=1
+        0x00, // seq_profile=0, seq_level_idx_0=0
+        0x0C, // seq_tier=0, high_bitdepth=0, twelve_bit=0, monochrome=0, subsampling_x=1, subsampling_y=1
+        0x00, // reserved + initial_presentation_delay_present=0
+    ];
+
+    /// <summary>构建 VP9 vpcC 配置盒负载（VPCodecConfigurationBox v1）</summary>
+    /// <returns>vpcC 负载（不含盒子头）</returns>
+    public static Byte[] BuildVp9ConfigurationRecord() =>
+    [
+        0x01, 0x00, 0x00, 0x00, // version=1, flags=0
+        0x00,                   // profile
+        0x0A,                   // level 1.0
+        0x82,                   // bitDepth=8 << 4 | chromaSubsampling=1 << 1 | fullRange=0
+        0x01,                   // colourPrimaries = BT.709
+        0x01,                   // transferCharacteristics
+        0x01,                   // matrixCoefficients
+        0x00, 0x00,             // codecInitializationDataSize = 0
+    ];
+
     private void WriteMdat(FileStream fs)
     {
         B(fs, "mdat");
         var dataStart = fs.Position; // 样本数据起点：stco 绝对偏移回填基准
         foreach (var f in _frames) fs.Write(f, 0, f.Length);
+
+        // 音频样本紧随视频样本，记录各自的绝对偏移供音频 stco 回填
+        _audioSampleOffsets.Clear();
+        foreach (var f in _audioFrames)
+        {
+            _audioSampleOffsets.Add(fs.Position);
+            fs.Write(f, 0, f.Length);
+        }
+
         E(fs);
 
-        // 回填 stco：绝对偏移 = mdat 样本数据起点 + 各帧累计长度
+        // 回填视频 stco：绝对偏移 = mdat 样本数据起点 + 各帧累计长度
         var offset = dataStart;
         for (var i = 0; i < _stcoPositions.Count; i++)
         {
@@ -553,6 +689,14 @@ public class Mp4Writer : IVideoContainerWriter
             U4(fs, (UInt32)offset);
             offset += _frameSizes[i];
         }
+
+        // 回填音频 stco
+        for (var i = 0; i < _audioStcoPositions.Count; i++)
+        {
+            fs.Seek(_audioStcoPositions[i], SeekOrigin.Begin);
+            U4(fs, (UInt32)_audioSampleOffsets[i]);
+        }
+        fs.Seek(0, SeekOrigin.End);
     }
 
     private List<(UInt32 C, UInt32 D)> BuildStts()
@@ -572,7 +716,12 @@ public class Mp4Writer : IVideoContainerWriter
         return runs;
     }
 
-    private UInt32 CalcDurMs() => _count == 0 || _frameRate <= 0 ? 0u : (UInt32)(_count / _frameRate * 1000);
+    private UInt32 CalcDurMs()
+    {
+        var video = _count == 0 || _frameRate <= 0 ? 0u : (UInt32)(_count / _frameRate * 1000);
+        var audio = _audioSampleRate <= 0 ? 0u : (UInt32)((Int64)_audioFrames.Count * 1024 * 1000 / _audioSampleRate);
+        return Math.Max(video, audio);
+    }
     private UInt32 CalcDurTs() => _count == 0 || _frameRate <= 0 ? 0u : (UInt32)(_count * _timeScale / _frameRate);
     private static void Matrix(FileStream fs)
     {

@@ -14,9 +14,13 @@ namespace NewLife.Video.FMp4;
         /// <param name="flags"></param>
         public MediaHeaderBox(Byte version = 0, UInt32 flags = 0) : base("mdhd", version, flags)        {        }
 
+        /// <summary>获取或设置创建时间</summary>
         public UInt64 CreationTime { get; set; }
+        /// <summary>获取或设置修改时间</summary>
         public UInt64 ModificationTime { get; set; }
+        /// <summary>获取或设置时间刻度</summary>
         public UInt32 Timescale { get; set; }
+        /// <summary>获取或设置时长</summary>
         public UInt64 Duration { get; set; } = 1;
         //public bool Pad { get; set; }
 
@@ -26,8 +30,11 @@ namespace NewLife.Video.FMp4;
         /// und-undetermined
         /// </summary>
         public String Language { get; set; } = "und";
+        /// <summary>获取或设置预定义字段</summary>
         public UInt16 PreDefined { get; set; }
 
+        /// <summary>将当前对象序列化到缓冲区</summary>
+        /// <param name="writer">目标写入器</param>
         public void ToBuffer(ref Fmp4MessagePackWriter writer)
         {
             Start(ref writer);

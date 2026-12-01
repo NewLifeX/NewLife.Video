@@ -11,14 +11,20 @@ namespace NewLife.Video.FMp4;
         /// <param name="flags"></param>
         public HandlerBox(Byte version = 0, UInt32 flags = 0) : base("hdlr", version, flags) { }
 
+        /// <summary>获取或设置预定义字段</summary>
         public UInt32 PreDefined { get; set; }
 
+        /// <summary>获取或设置处理器类型</summary>
         public HandlerType HandlerType { get; set; }
 
+        /// <summary>获取或设置保留字段</summary>
         public UInt32[] Reserved { get; set; } = new UInt32[3];
 
+        /// <summary>获取或设置名称</summary>
         public String Name { get; set; }
 
+        /// <summary>将当前对象序列化到缓冲区</summary>
+        /// <param name="writer">目标写入器</param>
         public void ToBuffer(ref Fmp4MessagePackWriter writer)
         {
             Start(ref writer);

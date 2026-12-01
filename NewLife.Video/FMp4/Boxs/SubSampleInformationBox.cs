@@ -14,10 +14,14 @@ namespace NewLife.Video.FMp4;
         /// <param name="flags"></param>
         public SubSampleInformationBox(Byte version, UInt32 flags = 0) : base("subs", version, flags) { }
 
+        /// <summary>获取或设置条目数量</summary>
         public UInt32 EntryCount { get; set; }
 
+        /// <summary>获取或设置子样本信息集合</summary>
         public List<SubSampleInformation> SubSampleInformations { get; set; }
 
+        /// <summary>将当前对象序列化到缓冲区</summary>
+        /// <param name="writer">目标写入器</param>
         public void ToBuffer(ref Fmp4MessagePackWriter writer)
         {
             if (SubSampleInformations != null && SubSampleInformations.Count > 0)
@@ -55,13 +59,18 @@ namespace NewLife.Video.FMp4;
             }
         }
 
+        /// <summary>子样本信息</summary>
         public class SubSampleInformation
         {
+            /// <summary>获取或设置样本时间增量</summary>
             public UInt32 SampleDelta { get; set; }
+            /// <summary>获取或设置子样本数量</summary>
             public UInt16 SubsampleCount { get; set; }
 
+            /// <summary>获取或设置内部子样本信息集合</summary>
             public List<InnerSubSampleInformation> InnerSubSampleInformations { get; set; }
 
+            /// <summary>内部子样本信息</summary>
             public class InnerSubSampleInformation
             {
                 /// <summary>
@@ -70,10 +79,13 @@ namespace NewLife.Video.FMp4;
                 /// </summary>
                 public UInt32 SubsampleSize { get; set; }
 
+                /// <summary>获取或设置子样本优先级</summary>
                 public Byte SubsamplePriority { get; set; }
 
+                /// <summary>获取或设置是否可丢弃</summary>
                 public Byte Discardable { get; set; }
 
+                /// <summary>获取或设置保留字段</summary>
                 public UInt32 Reserved { get; set; }
             }
         }

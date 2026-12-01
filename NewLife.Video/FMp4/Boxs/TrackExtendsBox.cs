@@ -16,12 +16,19 @@ namespace NewLife.Video.FMp4;
         {
         }
 
+        /// <summary>获取或设置轨道 ID</summary>
         public UInt32 TrackID { get; set; }
+        /// <summary>获取或设置默认样本描述索引</summary>
         public UInt32 DefaultSampleDescriptionIndex { get; set; }
+        /// <summary>获取或设置默认样本时长</summary>
         public UInt32 DefaultSampleDuration { get; set; }
+        /// <summary>获取或设置默认样本大小</summary>
         public UInt32 DefaultSampleSize { get; set; }
+        /// <summary>获取或设置默认样本标志</summary>
         public UInt32 DefaultSampleFlags { get; set; }
 
+        /// <summary>将当前对象序列化到缓冲区</summary>
+        /// <param name="writer">目标写入器</param>
         public void ToBuffer(ref Fmp4MessagePackWriter writer)
         {
             Start(ref writer);

@@ -1,8 +1,13 @@
 using NewLife.Video.FMp4.MessagePack;
 
 namespace NewLife.Video.FMp4;
+    /// <summary>完整盒（带版本与标志）</summary>
     public abstract class FullBox : Mp4Box
     {
+        /// <summary>初始化 FullBox 实例</summary>
+        /// <param name="boxType">参数 boxType</param>
+        /// <param name="version">版本号</param>
+        /// <param name="flags">标志位</param>
         public FullBox(String boxType, Byte version, UInt32 flags) : base(boxType)
         {
             Version = version;

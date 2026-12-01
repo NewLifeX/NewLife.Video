@@ -19,6 +19,8 @@ namespace NewLife.Video.FMp4.Samples;
         /// <summary>optional</summary>
         public MPEG4BitRateBox BitRateBox { get; set; }
 
+        /// <summary>将当前对象序列化到缓冲区</summary>
+        /// <param name="writer">目标写入器</param>
         public override void ToBuffer(ref Fmp4MessagePackWriter writer)
         {
             Start(ref writer);

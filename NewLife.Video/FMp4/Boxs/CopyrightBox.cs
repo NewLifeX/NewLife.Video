@@ -5,6 +5,9 @@ namespace NewLife.Video.FMp4;
     /// <summary>版权信息 Box。包含版权声明字符串</summary>
     public class CopyrightBox : FullBox, IFmp4MessagePackFormatter
     {
+        /// <summary>初始化 CopyrightBox 实例</summary>
+        /// <param name="version">版本号</param>
+        /// <param name="flags">标志位</param>
         public CopyrightBox(Byte version = 0, UInt32 flags = 0) : base("cprt", version, flags) { }
 
         /// <summary>16-1 填充位</summary>

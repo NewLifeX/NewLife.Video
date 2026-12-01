@@ -5,8 +5,12 @@ namespace NewLife.Video.FMp4;
     /// <summary>紧凑样本大小 Box。使用 4/8/16 位存储样本大小</summary>
     public class CompactSampleSizeBox : FullBox, IFmp4MessagePackFormatter
     {
+        /// <summary>初始化 CompactSampleSizeBox 实例</summary>
+        /// <param name="version">版本号</param>
+        /// <param name="flags">标志位</param>
         public CompactSampleSizeBox(Byte version = 0, UInt32 flags = 0) : base("stz2", version, flags) { }
 
+        /// <summary>获取或设置保留字段</summary>
         public Byte[] Reserved { get; set; } = new Byte[3];
 
         /// <summary>字段大小：4、8 或 16 位</summary>

@@ -33,6 +33,7 @@ namespace NewLife.Video.FMp4;
         /// </summary>
         public Byte LengthSizeOfSampleNum { get; set; }
 
+        /// <summary>获取或设置条目数量</summary>
         public UInt32 NumberOfEntry { get; set; }
 
         /// <summary>
@@ -40,6 +41,8 @@ namespace NewLife.Video.FMp4;
         /// </summary>
         public List<TrackFragmentRandomAccessInfo> TrackFragmentRandomAccessInfos { get; set; }
 
+        /// <summary>将当前对象序列化到缓冲区</summary>
+        /// <param name="writer">目标写入器</param>
         public void ToBuffer(ref Fmp4MessagePackWriter writer)
         {
             Start(ref writer);
@@ -95,17 +98,22 @@ namespace NewLife.Video.FMp4;
             }
         }
 
+        /// <summary>轨道分片随机访问信息</summary>
         public class TrackFragmentRandomAccessInfo
         {
+            /// <summary>获取或设置时间</summary>
             public UInt64 Time { get; set; }
 
             /// <summary>需要定位到当前 moof offset</summary>
             public UInt64 MoofOffset { get; set; }
 
+            /// <summary>获取或设置轨道分片序号</summary>
             public UInt32 TrafNumber { get; set; }
 
+            /// <summary>获取或设置轨道运行序号</summary>
             public UInt32 TrunNumber { get; set; }
 
+            /// <summary>获取或设置样本编号</summary>
             public UInt32 SampleNumber { get; set; }
         }
     }

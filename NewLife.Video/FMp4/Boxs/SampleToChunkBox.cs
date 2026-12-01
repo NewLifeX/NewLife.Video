@@ -10,10 +10,14 @@ namespace NewLife.Video.FMp4;
         /// <param name="flags"></param>
         public SampleToChunkBox(Byte version = 0, UInt32 flags = 0) : base("stsc", version, flags) { }
 
+        /// <summary>获取或设置条目数量</summary>
         public UInt32 EntryCount { get; set; }
 
+        /// <summary>获取或设置样本到块映射信息集合</summary>
         public List<SampleToChunkInfo> SampleToChunkInfos { get; set; }
 
+        /// <summary>将当前对象序列化到缓冲区</summary>
+        /// <param name="writer">目标写入器</param>
         public void ToBuffer(ref Fmp4MessagePackWriter writer)
         {
             Start(ref writer);
@@ -37,12 +41,16 @@ namespace NewLife.Video.FMp4;
             End(ref writer);
         }
 
+        /// <summary>样本到块映射信息</summary>
         public class SampleToChunkInfo
         {
+            /// <summary>获取或设置首个块序号</summary>
             public UInt32 FirstChunk { get; set; }
 
+            /// <summary>获取或设置每块样本数</summary>
             public UInt32 SamplesPerChunk { get; set; }
 
+            /// <summary>获取或设置样本描述索引</summary>
             public UInt32 SampleDescriptionIindex { get; set; }
         }
     }

@@ -10,8 +10,10 @@ namespace NewLife.Video.FMp4;
         /// <param name="flags"></param>
         public SampleSizeBox(Byte version = 0, UInt32 flags = 0) : base("stsz", version, flags) { }
 
+        /// <summary>获取或设置样本大小</summary>
         public UInt32 SampleSize { get; set; }
 
+        /// <summary>获取或设置样本数量</summary>
         public UInt32 SampleCount { get; set; }
 
         /// <summary>
@@ -20,6 +22,8 @@ namespace NewLife.Video.FMp4;
         /// </summary>
         public List<UInt32> EntrySize { get; set; } = new List<UInt32>();
 
+        /// <summary>将当前对象序列化到缓冲区</summary>
+        /// <param name="writer">目标写入器</param>
         public void ToBuffer(ref Fmp4MessagePackWriter writer)
         {
             Start(ref writer);

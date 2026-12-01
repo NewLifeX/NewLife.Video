@@ -42,15 +42,23 @@ namespace NewLife.Video.FMp4;
         //}
         //}
         private Byte ConfigurationVersion { get; set; } = 1;
+        /// <summary>获取或设置 AVC 档次指示</summary>
         public Byte AVCProfileIndication { get; set; }
+        /// <summary>获取或设置档次兼容标志</summary>
         public Byte ProfileCompatibility { get; set; }
+        /// <summary>获取或设置 AVC 级别指示</summary>
         public Byte AVCLevelIndication { get; set; }
+        /// <summary>获取或设置 NAL 长度字段字节数减一</summary>
         public Int32 LengthSizeMinusOne { get; set; }
         //private byte NumOfSequenceParameterSets { get; set; }
+        /// <summary>获取或设置序列参数集集合</summary>
         public List<Byte[]> SPSs { get; set; }
         //private byte NumOfPictureParameterSets { get; set; } = 1;
+        /// <summary>获取或设置图像参数集集合</summary>
         public List<Byte[]> PPSs { get; set; }
 
+        /// <summary>将当前对象序列化到缓冲区</summary>
+        /// <param name="writer">目标写入器</param>
         public void ToBuffer(ref Fmp4MessagePackWriter writer)
         {
             Start(ref writer);

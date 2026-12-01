@@ -5,8 +5,12 @@ namespace NewLife.Video.FMp4;
     /// <summary>大文件块偏移表 Box。与 stco 相同但使用 64 位偏移量</summary>
     public class ChunkLargeOffsetBox : FullBox, IFmp4MessagePackFormatter
     {
+        /// <summary>初始化 ChunkLargeOffsetBox 实例</summary>
+        /// <param name="version">版本号</param>
+        /// <param name="flags">标志位</param>
         public ChunkLargeOffsetBox(Byte version = 0, UInt32 flags = 0) : base("co64", version, flags) { }
 
+        /// <summary>获取或设置条目数量</summary>
         public UInt32 EntryCount { get; set; }
 
         /// <summary>length:EntryCount</summary>

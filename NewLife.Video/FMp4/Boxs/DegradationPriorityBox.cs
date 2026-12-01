@@ -5,6 +5,9 @@ namespace NewLife.Video.FMp4;
     /// <summary>降解优先级 Box。每个样本的优先级值</summary>
     public class DegradationPriorityBox : FullBox, IFmp4MessagePackFormatter
     {
+        /// <summary>初始化 DegradationPriorityBox 实例</summary>
+        /// <param name="version">版本号</param>
+        /// <param name="flags">标志位</param>
         public DegradationPriorityBox(Byte version = 0, UInt32 flags = 0) : base("stdp", version, flags) { }
 
         /// <summary>每个样本的优先级值列表，数量取自 stsz 的 sample_count</summary>

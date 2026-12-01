@@ -32,6 +32,9 @@ public class Fmp4SegmentWriter : IVideoContainerWriter
     /// <summary>已写入的分段数</summary>
     public Int32 SegmentCount => _sequenceNumber;
 
+    /// <summary>初始化 Fmp4SegmentWriter 实例</summary>
+    /// <param name="filePath">文件路径</param>
+    /// <param name="segmentFrames">参数 segmentFrames</param>
     public Fmp4SegmentWriter(String filePath, Int32 segmentFrames = 30)
     {
         if (String.IsNullOrEmpty(filePath)) throw new ArgumentNullException(nameof(filePath));
@@ -39,6 +42,10 @@ public class Fmp4SegmentWriter : IVideoContainerWriter
         _segmentFrames = segmentFrames;
     }
 
+    /// <summary>初始化 Fmp4SegmentWriter 实例</summary>
+    /// <param name="stream">目标流</param>
+    /// <param name="segmentFrames">参数 segmentFrames</param>
+    /// <param name="leaveOpen">参数 leaveOpen</param>
     public Fmp4SegmentWriter(Stream stream, Int32 segmentFrames = 30, Boolean leaveOpen = false)
     {
         _stream = stream ?? throw new ArgumentNullException(nameof(stream));
@@ -46,6 +53,11 @@ public class Fmp4SegmentWriter : IVideoContainerWriter
         _leaveOpen = leaveOpen;
     }
 
+    /// <summary>写入流元数据</summary>
+    /// <param name="width">视频宽度</param>
+    /// <param name="height">视频高度</param>
+    /// <param name="codecType">编码类型</param>
+    /// <param name="frameRate">帧率</param>
     public void WriteMetadata(Int32 width, Int32 height, VideoTypes codecType, Double frameRate)
     {
         _width = width;
@@ -60,6 +72,8 @@ public class Fmp4SegmentWriter : IVideoContainerWriter
         }
     }
 
+    /// <summary>写入一帧视频</summary>
+    /// <param name="packet">视频数据包</param>
     public void WriteFrame(VPacket packet)
     {
         if (packet?.Data == null) return;
@@ -79,6 +93,7 @@ public class Fmp4SegmentWriter : IVideoContainerWriter
             FlushSegment();
     }
 
+    /// <summary>刷新并写出缓冲数据</summary>
     public void Flush()
     {
         if (_segmentFramesList.Count > 0)
@@ -86,6 +101,7 @@ public class Fmp4SegmentWriter : IVideoContainerWriter
         _stream.Flush();
     }
 
+    /// <summary>释放资源</summary>
     public void Dispose()
     {
         if (_disposed) return;
@@ -115,7 +131,8 @@ public class Fmp4SegmentWriter : IVideoContainerWriter
             var timescale = (UInt32)Math.Max(_frameRate * 1000, 1000);
 
             // === ftyp ===
-            WriteBoxHeader(ref w, "ftyp", 24);
+            // 8(头) + 4(主品牌) + 4(次版本) + 12(兼容品牌) = 28
+            WriteBoxHeader(ref w, "ftyp", 28);
             w.WriteArray("iso5"u8);
             w.WriteInt32(0x200);     // minor version
             w.WriteInt32(0x6D7034);  // compatible: mp4
@@ -498,7 +515,7 @@ public class Fmp4SegmentWriter : IVideoContainerWriter
             var trunStart = w.GetCurrentPosition();
             w.Skip(4, out var trunSizePos);
             w.WriteArray("trun"u8);
-            w.WriteInt32(0x000f01);  // version=0, flags=0x000f01
+            w.WriteInt32(0x000f05);  // version=0, flags: data-offset + first-sample-flags + duration + size + flags + cto
             w.WriteInt32(sampleDataList.Count); // sample count
 
             // data offset (占位，mdat 写入后回填)
@@ -523,6 +540,7 @@ public class Fmp4SegmentWriter : IVideoContainerWriter
             w.WriteInt32Return((Int32)(w.GetCurrentPosition() - trafStart), trafSizePos);
             // 回填 moof size
             w.WriteInt32Return((Int32)(w.GetCurrentPosition() - moofStart), moofSizePos);
+            var moofTotalSize = w.GetCurrentPosition() - moofStart;
 
             // mdat
             var mdatStart = w.GetCurrentPosition();
@@ -537,9 +555,7 @@ public class Fmp4SegmentWriter : IVideoContainerWriter
             // 回填 mdat size
             w.WriteInt32Return((Int32)(w.GetCurrentPosition() - mdatStart), mdatSizePos);
 
-            // 回填 trun data offset = moof size
-            var moofTotalSize = w.GetCurrentPosition() - moofStart;
-            // data offset = moof box size (从 moof 开始到 mdat 开始前)
+            // 回填 trun data offset：相对 moof 起点的 mdat 负载偏移 = moof 盒总长度
             w.WriteInt32Return(moofTotalSize, dataOffsetPos);
 
             // 写入文件

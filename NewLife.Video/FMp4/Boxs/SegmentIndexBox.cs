@@ -32,8 +32,11 @@ namespace NewLife.Video.FMp4;
         /// <summary>条目数</summary>
         public List<SegmentIndex> SegmentIndexs { get; set; } = new List<SegmentIndex>();
 
+        /// <summary>获取或设置引用大小位置集合</summary>
         public List<Int32> ReferencedSizePositions { get; set; }
 
+        /// <summary>将当前对象序列化到缓冲区</summary>
+        /// <param name="writer">目标写入器</param>
         public void ToBuffer(ref Fmp4MessagePackWriter writer)
         {
             Start(ref writer);
@@ -91,6 +94,7 @@ namespace NewLife.Video.FMp4;
             End(ref writer);
         }
 
+        /// <summary>分段索引</summary>
         public class SegmentIndex
         {
             /// <summary>

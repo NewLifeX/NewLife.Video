@@ -51,6 +51,8 @@ namespace NewLife.Video.FMp4;
         /// </summary>
         public List<TrackRunInfo> TrackRunInfos { get; set; }
 
+        /// <summary>将当前对象序列化到缓冲区</summary>
+        /// <param name="writer">目标写入器</param>
         public void ToBuffer(ref Fmp4MessagePackWriter writer)
         {
             Start(ref writer);
@@ -117,12 +119,16 @@ namespace NewLife.Video.FMp4;
             End(ref writer);
         }
 
+        /// <summary>轨道运行信息</summary>
         public class TrackRunInfo
         {
+            /// <summary>获取或设置样本时长</summary>
             public UInt32 SampleDuration { get; set; }
 
+            /// <summary>获取或设置样本大小</summary>
             public UInt32 SampleSize { get; set; }
 
+            /// <summary>获取或设置样本标志</summary>
             public UInt32 SampleFlags { get; set; }
 
             /// <summary>
