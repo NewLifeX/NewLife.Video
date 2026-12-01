@@ -20,18 +20,25 @@ public class MkvReader : IVideoContainerReader
     private Int64 _totalFrames;
     private Int64 _duration;
     private Int64 _segmentEnd;
-    private Int64 _clusterPos;
     private readonly List<BlockEntry> _blocks = [];
     private Byte[] _trackCodecPrivate;
     private String _trackCodecId;
 
+    /// <summary>获取视频编码类型</summary>
     public VideoTypes VideoCodecType => _codecType;
+    /// <summary>获取视频宽度</summary>
     public Int32 VideoWidth => _videoWidth;
+    /// <summary>获取视频高度</summary>
     public Int32 VideoHeight => _videoHeight;
+    /// <summary>获取帧率</summary>
     public Double FrameRate => _frameRate;
+    /// <summary>获取总帧数</summary>
     public Int64 TotalFrames => _totalFrames;
+    /// <summary>获取时长</summary>
     public Int64 Duration => _duration;
 
+    /// <summary>初始化 MkvReader 实例</summary>
+    /// <param name="filePath">文件路径</param>
     public MkvReader(String filePath)
     {
         if (!File.Exists(filePath)) throw new FileNotFoundException(L.T("File not found."), filePath);
@@ -223,7 +230,7 @@ public class MkvReader : IVideoContainerReader
         if (dataLen > 0 && dataLen < 100 * 1024 * 1024)
         {
             var data = new Byte[dataLen];
-            _stream.Read(data, 0, dataLen);
+            _stream.ReadExactly(data, 0, dataLen);
             _blocks.Add(new BlockEntry
             {
                 Data = data,
@@ -257,7 +264,7 @@ public class MkvReader : IVideoContainerReader
                 if (dataLen > 0 && dataLen < 100 * 1024 * 1024)
                 {
                     blockData = new Byte[dataLen];
-                    _stream.Read(blockData, 0, dataLen);
+                    _stream.ReadExactly(blockData, 0, dataLen);
                     blockPts = clusterTimecode + timecode;
                     isKeyFrame = (flags & 0x80) != 0;
                 }
@@ -280,6 +287,8 @@ public class MkvReader : IVideoContainerReader
         _stream.Seek(end, SeekOrigin.Begin);
     }
 
+    /// <summary>读取下一帧</summary>
+    /// <returns>读取到的视频包；流结束时返回 null</returns>
     public VPacket ReadFrame()
     {
         if (_frameIndex >= _blocks.Count) return null;
@@ -295,6 +304,9 @@ public class MkvReader : IVideoContainerReader
         };
     }
 
+    /// <summary>跳转到指定帧</summary>
+    /// <param name="frameIndex">帧序号</param>
+    /// <returns>是否定位成功</returns>
     public Boolean SeekFrame(Int64 frameIndex)
     {
         if (frameIndex < 0 || frameIndex >= _blocks.Count) return false;
@@ -302,6 +314,7 @@ public class MkvReader : IVideoContainerReader
         return true;
     }
 
+    /// <summary>释放资源</summary>
     public void Dispose() => _stream?.Dispose();
 
     #region CodecPrivate 解析
@@ -495,7 +508,7 @@ public class MkvReader : IVideoContainerReader
         {
             var b = _stream.ReadByte();
             if (b < 0) return (0, 0);
-            size = (size << 8) | b;
+            size = (size << 8) | (Byte)b;
         }
 
         // Unknown size: all 1s
@@ -524,7 +537,7 @@ public class MkvReader : IVideoContainerReader
         {
             var b = _stream.ReadByte();
             if (b < 0) break;
-            value = (value << 8) | b;
+            value = (value << 8) | (Byte)b;
         }
         return value;
     }
@@ -533,7 +546,7 @@ public class MkvReader : IVideoContainerReader
     {
         if (size <= 0 || size > 8) return 0;
         var buf = new Byte[8];
-        var readSize = _stream.Read(buf, 0, (Int32)size);
+        var readSize = _stream.ReadAtLeast(buf, 0, (Int32)size, (Int32)size, false);
         if (readSize < size) return 0;
         var reader = new SpanReader(buf) { IsLittleEndian = false };
         return size switch
@@ -555,14 +568,14 @@ public class MkvReader : IVideoContainerReader
         if (size == 4)
         {
             var bytes = new Byte[4];
-            _stream.Read(bytes, 0, 4);
+            _stream.ReadExactly(bytes, 0, 4);
             var reader = new SpanReader(bytes) { IsLittleEndian = false };
             return reader.ReadSingle();
         }
         if (size == 8)
         {
             var bytes = new Byte[8];
-            _stream.Read(bytes, 0, 8);
+            _stream.ReadExactly(bytes, 0, 8);
             var reader = new SpanReader(bytes) { IsLittleEndian = false };
             return reader.ReadDouble();
         }
@@ -573,7 +586,7 @@ public class MkvReader : IVideoContainerReader
     {
         if (size <= 0 || size > 4096) return "";
         var bytes = new Byte[size];
-        _stream.Read(bytes, 0, (Int32)size);
+        _stream.ReadExactly(bytes, 0, (Int32)size);
         return System.Text.Encoding.ASCII.GetString(bytes).TrimEnd('\0');
     }
 
@@ -581,14 +594,14 @@ public class MkvReader : IVideoContainerReader
     {
         if (size <= 0 || size > 1024 * 1024) return [];
         var bytes = new Byte[size];
-        _stream.Read(bytes, 0, (Int32)size);
+        _stream.ReadExactly(bytes, 0, (Int32)size);
         return bytes;
     }
 
     private Int16 ReadInt16BE()
     {
         var buf = new Byte[2];
-        _stream.Read(buf, 0, 2);
+        _stream.ReadExactly(buf, 0, 2);
         var reader = new SpanReader(buf) { IsLittleEndian = false };
         return reader.ReadInt16();
     }

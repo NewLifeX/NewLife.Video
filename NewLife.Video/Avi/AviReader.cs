@@ -27,13 +27,21 @@ public class AviReader : IVideoContainerReader
     private readonly List<Int64> _frameOffsets = [];
     private readonly List<Int32> _frameSizes = [];
 
+    /// <summary>获取视频编码类型</summary>
     public VideoTypes VideoCodecType => _codecType;
+    /// <summary>获取视频宽度</summary>
     public Int32 VideoWidth => _videoWidth;
+    /// <summary>获取视频高度</summary>
     public Int32 VideoHeight => _videoHeight;
+    /// <summary>获取帧率</summary>
     public Double FrameRate => _frameRate;
+    /// <summary>获取总帧数</summary>
     public Int64 TotalFrames => _totalFrames;
+    /// <summary>获取时长</summary>
     public Int64 Duration => _duration;
 
+    /// <summary>初始化 AviReader 实例</summary>
+    /// <param name="filePath">文件路径</param>
     public AviReader(String filePath)
     {
         if (!File.Exists(filePath)) throw new FileNotFoundException(L.T("File not found."), filePath);
@@ -46,7 +54,7 @@ public class AviReader : IVideoContainerReader
         {
             // 验证 RIFF 头
             var riff = new Byte[12];
-            if (_stream.Read(riff, 0, 12) < 12) throw new InvalidOperationException(L.T("Invalid AVI."));
+            if (_stream.ReadAtLeast(riff, 0, 12, 12, false) < 12) throw new InvalidOperationException(L.T("Invalid AVI."));
             if (riff[0] != 'R' || riff[1] != 'I' || riff[2] != 'F' || riff[3] != 'F')
                 throw new InvalidOperationException(L.T("Invalid RIFF."));
             if (riff[8] != 'A' || riff[9] != 'V' || riff[10] != 'I' || riff[11] != ' ')
@@ -73,7 +81,7 @@ public class AviReader : IVideoContainerReader
         while (_stream.Position + 8 <= end)
         {
             var hdr = new Byte[8];
-            if (_stream.Read(hdr, 0, 8) < 8) break;
+            if (_stream.ReadAtLeast(hdr, 0, 8, 8, false) < 8) break;
 
             var id = Encoding.ASCII.GetString(hdr, 0, 4).TrimEnd('\0');
             var chunkReader = new SpanReader(hdr, 4); // 小端默认
@@ -85,8 +93,10 @@ public class AviReader : IVideoContainerReader
 
             if (id == "LIST")
             {
+                if (size < 4) break;
+
                 var listType = new Byte[4];
-                _stream.Read(listType, 0, 4);
+                _stream.ReadExactly(listType, 0, 4);
                 var type = Encoding.ASCII.GetString(listType);
 
                 if (type == "hdrl" || type == "strl")
@@ -103,7 +113,7 @@ public class AviReader : IVideoContainerReader
                 {
                     var avih = new Byte[56];
                     _stream.Position = dataStart;
-                    _stream.Read(avih, 0, 56);
+                    _stream.ReadExactly(avih, 0, 56);
                     var r = new SpanReader(avih);
                     _ = r.ReadBytes(16); // skip to dwTotalFrames
                     _totalFrames = r.ReadInt32();
@@ -121,7 +131,7 @@ public class AviReader : IVideoContainerReader
                 {
                     var strh = new Byte[56];
                     _stream.Position = dataStart;
-                    _stream.Read(strh, 0, 56);
+                    _stream.ReadExactly(strh, 0, 56);
                     var fccType = Encoding.ASCII.GetString(strh, 0, 4);
                     var fccHandler = Encoding.ASCII.GetString(strh, 4, 4);
                     if (fccType == "vids")
@@ -155,7 +165,7 @@ public class AviReader : IVideoContainerReader
         while (_stream.Position + 16 <= _stream.Length)
         {
             var pos = _stream.Position;
-            if (_stream.Read(buf, 0, 8) < 8) break;
+            if (_stream.ReadAtLeast(buf, 0, 8, 8, false) < 8) break;
 
             var id = Encoding.ASCII.GetString(buf, 0, 4);
             var chunkReader = new SpanReader(buf, 4);
@@ -165,7 +175,7 @@ public class AviReader : IVideoContainerReader
             {
                 var entryCount = size / 16;
                 var idx1Data = new Byte[size];
-                _stream.Read(idx1Data, 0, size);
+                _stream.ReadExactly(idx1Data, 0, size);
 
                 for (var i = 0; i < entryCount; i++)
                 {
@@ -208,7 +218,7 @@ public class AviReader : IVideoContainerReader
         while (_stream.Position + 8 <= fileEnd)
         {
             var pos = _stream.Position;
-            if (_stream.Read(buf, 0, 8) < 8) break;
+            if (_stream.ReadAtLeast(buf, 0, 8, 8, false) < 8) break;
 
             var id = Encoding.ASCII.GetString(buf, 0, 4);
             var chunkReader = new SpanReader(buf, 4);
@@ -231,6 +241,8 @@ public class AviReader : IVideoContainerReader
 
     #endregion
 
+    /// <summary>读取下一帧</summary>
+    /// <returns>读取到的视频包；流结束时返回 null</returns>
     public VPacket ReadFrame()
     {
         if (_frameIndex >= _frameOffsets.Count) return null;
@@ -239,7 +251,7 @@ public class AviReader : IVideoContainerReader
 
         _stream.Seek(offset, SeekOrigin.Begin);
         var data = new Byte[size];
-        var read = _stream.Read(data, 0, size);
+        var read = _stream.ReadAtLeast(data, 0, size, size, false);
         if (read <= 0) return null;
 
         var packet = new VPacket
@@ -254,6 +266,9 @@ public class AviReader : IVideoContainerReader
         return packet;
     }
 
+    /// <summary>跳转到指定帧</summary>
+    /// <param name="frameIndex">帧序号</param>
+    /// <returns>是否定位成功</returns>
     public Boolean SeekFrame(Int64 frameIndex)
     {
         if (frameIndex < 0 || frameIndex >= _frameOffsets.Count) return false;
@@ -261,6 +276,7 @@ public class AviReader : IVideoContainerReader
         return true;
     }
 
+    /// <summary>释放资源</summary>
     public void Dispose() { if (_disposed) return; _disposed = true; _stream?.Dispose(); }
     private Boolean _disposed;
 }

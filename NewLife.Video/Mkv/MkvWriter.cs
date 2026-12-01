@@ -20,11 +20,18 @@ public class MkvWriter : IVideoContainerWriter
     private Boolean _headerWritten;
     private Byte[] _codecPrivate;
 
+    /// <summary>初始化 MkvWriter 实例</summary>
+    /// <param name="filePath">文件路径</param>
     public MkvWriter(String filePath)
     {
         _stream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.Read);
     }
 
+    /// <summary>写入流元数据</summary>
+    /// <param name="width">视频宽度</param>
+    /// <param name="height">视频高度</param>
+    /// <param name="codecType">编码类型</param>
+    /// <param name="frameRate">帧率</param>
     public void WriteMetadata(Int32 width, Int32 height, VideoTypes codecType, Double frameRate)
     {
         _width = width;
@@ -34,6 +41,8 @@ public class MkvWriter : IVideoContainerWriter
         if (!_headerWritten) WriteHeader();
     }
 
+    /// <summary>写入一帧视频</summary>
+    /// <param name="packet">视频数据包</param>
     public void WriteFrame(VPacket packet)
     {
         if (packet?.Data == null) return;
@@ -67,6 +76,7 @@ public class MkvWriter : IVideoContainerWriter
         _frameCount++;
     }
 
+    /// <summary>刷新并写出缓冲数据</summary>
     public void Flush() => _stream.Flush();
 
     private Int64 _frameCount;
@@ -106,6 +116,7 @@ public class MkvWriter : IVideoContainerWriter
         _headerWritten = true;
     }
 
+    /// <summary>释放资源</summary>
     public void Dispose()
     {
         if (_disposed) return;
@@ -308,8 +319,15 @@ public class MkvWriter : IVideoContainerWriter
         {
             VideoTypes.VP8 => "V_VP8",
             VideoTypes.VP9 => "V_VP9",
+            VideoTypes.AV1 => "V_AV1",
             VideoTypes.H264 => "V_MPEG4/ISO/AVC",
             VideoTypes.H265 => "V_MPEGH/ISO/HEVC",
+            VideoTypes.VVC => "V_MPEGH/ISO/VVC",
+            VideoTypes.AVS2 => "V_AVS2",
+            VideoTypes.AVS3 => "V_AVS3",
+            VideoTypes.MPEG2 => "V_MPEG2",
+            VideoTypes.MPEG4 => "V_MPEG4/ISO/ASP",
+            VideoTypes.Theora => "V_THEORA",
             _ => "V_MPEG4/ISO/AVC",
         };
 

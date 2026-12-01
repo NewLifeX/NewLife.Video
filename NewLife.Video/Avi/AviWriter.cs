@@ -20,8 +20,15 @@ public class AviWriter : IVideoContainerWriter
     private Int32 _maxFrameSize;
     private Boolean _disposed;
 
+    /// <summary>初始化 AviWriter 实例</summary>
+    /// <param name="filePath">文件路径</param>
     public AviWriter(String filePath) => _filePath = filePath;
 
+    /// <summary>写入流元数据</summary>
+    /// <param name="width">视频宽度</param>
+    /// <param name="height">视频高度</param>
+    /// <param name="codecType">编码类型</param>
+    /// <param name="frameRate">帧率</param>
     public void WriteMetadata(Int32 width, Int32 height, VideoTypes codecType, Double frameRate)
     {
         _width = width;
@@ -30,6 +37,8 @@ public class AviWriter : IVideoContainerWriter
         _frameRate = frameRate;
     }
 
+    /// <summary>写入一帧视频</summary>
+    /// <param name="packet">视频数据包</param>
     public void WriteFrame(VPacket packet)
     {
         if (packet?.Data == null) return;
@@ -38,8 +47,10 @@ public class AviWriter : IVideoContainerWriter
         if (data.Length > _maxFrameSize) _maxFrameSize = data.Length;
     }
 
+    /// <summary>刷新并写出缓冲数据</summary>
     public void Flush() { }
 
+    /// <summary>释放资源</summary>
     public void Dispose()
     {
         if (_disposed) return;

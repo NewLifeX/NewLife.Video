@@ -31,11 +31,12 @@ public static class VideoContainerFactory
         return ext switch
         {
             ".yuv" or ".nv12" or ".rgb" or ".raw" => CreateRawReader(filePath, ext),
-            ".mp4" or ".m4v" => new Mp4Reader(filePath),
+            ".mp4" or ".m4v" or ".mov" or ".3gp" or ".3g2" => new Mp4Reader(filePath),
             ".flv" => new FlvReader(filePath),
             ".avi" => new AviReader(filePath),
             ".ts" or ".mts" => new TsReader(filePath),
             ".mkv" or ".webm" => new MkvReader(filePath),
+            ".mpd" or ".m4s" => new Fmp4SegmentReader(filePath),
             _ => TryDetectByMagic(filePath),
         };
     }
@@ -95,7 +96,7 @@ public static class VideoContainerFactory
 
         return ext switch
         {
-            ".mp4" or ".m4v" => new Mp4Writer(filePath),
+            ".mp4" or ".m4v" or ".mov" or ".3gp" or ".3g2" => new Mp4Writer(filePath),
             ".flv" => new FlvWriter(filePath),
             ".avi" => new AviWriter(filePath),
             ".ts" or ".mts" => new TsWriter(filePath),
