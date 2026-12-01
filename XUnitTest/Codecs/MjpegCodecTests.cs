@@ -13,7 +13,7 @@ public class MjpegCodecTests
     public void ICodecInfo_Correct()
     {
         Assert.Equal("MJPEG", _codec.Name);
-        Assert.Equal("1.1.0", _codec.Version);
+        Assert.Equal("1.2.0", _codec.Version);
         Assert.Contains(VideoTypes.MJPEG, _codec.SupportedTypes);
         Assert.False(_codec.IsStateful);
     }
@@ -133,4 +133,76 @@ public class MjpegCodecTests
         Assert.Empty(_codec.Decode(null));
         Assert.Empty(_codec.Decode(new VPacket()));
     }
+
+    [Fact(DisplayName = "MJPEG编码输出三通道彩色 JPEG")]
+    public void Encode_ProducesColorJpeg()
+    {
+        var frame = MakeFrame(64, 48, 255, 0, 0);
+
+        var jpeg = _codec.Encode(frame, 90);
+
+        // 定位 SOF0（FF C0），其第 9 字节为分量数
+        var pos = -1;
+        for (var i = 0; i + 9 < jpeg.Length; i++)
+        {
+            if (jpeg[i] == 0xFF && jpeg[i + 1] == 0xC0) { pos = i; break; }
+        }
+        Assert.True(pos >= 0, "缺少 SOF0 标记");
+        Assert.Equal(3, jpeg[pos + 9]);
+    }
+
+    [Fact(DisplayName = "MJPEG彩色编码解码保留色度")]
+    public void EncodeDecode_PreservesChroma()
+    {
+        var red = DecodeJpeg(_codec.Encode(MakeFrame(64, 64, 255, 0, 0), 90));
+        var blue = DecodeJpeg(_codec.Encode(MakeFrame(64, 64, 0, 0, 255), 90));
+
+        var rp = CenterPixel(red);
+        var bp = CenterPixel(blue);
+
+        // 彩色应保留通道差异；灰度编码时三通道相等
+        Assert.True(Max(rp) - Min(rp) > 60, $"红色帧通道差过小：{rp[0]},{rp[1]},{rp[2]}");
+        Assert.True(Max(bp) - Min(bp) > 60, $"蓝色帧通道差过小：{bp[0]},{bp[1]},{bp[2]}");
+        Assert.NotEqual(rp, bp);
+    }
+
+    [Fact(DisplayName = "MJPEG编码质量参数影响输出体积")]
+    public void Encode_Quality_AffectsSize()
+    {
+        var frame = MakeFrame(96, 96, 200, 120, 40);
+
+        var low = _codec.Encode(frame, 20);
+        var high = _codec.Encode(frame, 95);
+
+        Assert.True(high.Length > low.Length, $"高质量应更大：low={low.Length} high={high.Length}");
+    }
+
+    private static VideoFrame MakeFrame(Int32 width, Int32 height, Byte c0, Byte c1, Byte c2)
+    {
+        var frame = VideoFrame.Create(width, height, VideoTypes.RGB24);
+        for (var i = 0; i < frame.Data.Length; i += 3)
+        {
+            frame.Data[i] = c0;
+            frame.Data[i + 1] = c1;
+            frame.Data[i + 2] = c2;
+        }
+        return frame;
+    }
+
+    private VideoFrame DecodeJpeg(Byte[] jpeg)
+    {
+        var frames = _codec.Decode(new VPacket(new ArrayPacket(jpeg), VideoTypes.MJPEG));
+        Assert.NotEmpty(frames);
+        return frames[0];
+    }
+
+    private static Byte[] CenterPixel(VideoFrame frame)
+    {
+        var idx = ((frame.Height / 2 * frame.Width) + frame.Width / 2) * 3;
+        return [frame.Data[idx], frame.Data[idx + 1], frame.Data[idx + 2]];
+    }
+
+    private static Byte Max(Byte[] values) => values.Max();
+
+    private static Byte Min(Byte[] values) => values.Min();
 }

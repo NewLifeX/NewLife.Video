@@ -33,6 +33,30 @@ public class VideoCodecFactory
         RegisterFactory(VideoTypes.VP8, () => new Codecs.FFmpegVP8Decoder());
         RegisterFactory(VideoTypes.VP9, () => new Codecs.FFmpegVP9Decoder());
         RegisterFactory(VideoTypes.AV1, () => new Codecs.FFmpegAV1Decoder());
+
+        // 长尾编码经通用 FFmpeg 适配器（CODEC-18）
+        RegisterGeneric(VideoTypes.MPEG1);
+        RegisterGeneric(VideoTypes.MPEG2);
+        RegisterGeneric(VideoTypes.MPEG4);
+        RegisterGeneric(VideoTypes.H263);
+        RegisterGeneric(VideoTypes.H261);
+        RegisterGeneric(VideoTypes.ProRes);
+        RegisterGeneric(VideoTypes.DNxHD);
+        RegisterGeneric(VideoTypes.VC1);
+        RegisterGeneric(VideoTypes.Theora);
+        RegisterGeneric(VideoTypes.VP6);
+        RegisterGeneric(VideoTypes.VVC);
+        RegisterGeneric(VideoTypes.AVS2);
+        RegisterGeneric(VideoTypes.AVS3);
+    }
+
+    /// <summary>注册通用 FFmpeg 编解码器（按编码器名称动态调用 FFmpeg）</summary>
+    /// <param name="videoType">视频编码类型</param>
+    /// <param name="codecName">FFmpeg 编解码器名称，null 时按编码类型推断</param>
+    /// <param name="options">编解码选项，可为 null</param>
+    public void RegisterGeneric(VideoTypes videoType, String codecName = null, FFmpegCodecOptions options = null)
+    {
+        RegisterFactory(videoType, () => new Codecs.FFmpegGenericCodec(videoType, codecName, options: options));
     }
 
     /// <summary>注册自定义编解码器</summary>

@@ -14,6 +14,7 @@ namespace NewLife.Video.Codecs;
 public class FFmpegAV1Decoder : IVideoCodec, ICodecInfo, IDisposable
 {
     private readonly FFmpegInvoker _invoker;
+    private readonly FFmpegCodecOptions _options;
     private Int32 _width;
     private Int32 _height;
 
@@ -29,6 +30,9 @@ public class FFmpegAV1Decoder : IVideoCodec, ICodecInfo, IDisposable
     /// <summary>有状态编解码器</summary>
     public Boolean IsStateful => true;
 
+    /// <summary>编解码选项</summary>
+    public FFmpegCodecOptions Options => _options;
+
     /// <summary>视频宽度</summary>
     public Int32 Width => _width;
 
@@ -39,8 +43,11 @@ public class FFmpegAV1Decoder : IVideoCodec, ICodecInfo, IDisposable
     /// <param name="ffmpegPath">FFmpeg 路径</param>
     /// <param name="width">视频宽度（已知时传入）</param>
     /// <param name="height">视频高度（已知时传入）</param>
-    public FFmpegAV1Decoder(String ffmpegPath = null, Int32 width = 0, Int32 height = 0)
+    /// <param name="options">编解码选项，可指定 av1_cuvid 等硬件解码器</param>
+    public FFmpegAV1Decoder(String ffmpegPath = null, Int32 width = 0, Int32 height = 0, FFmpegCodecOptions options = null)
     {
+        _options = options ?? new FFmpegCodecOptions();
+        if (ffmpegPath != null) _options.FFmpegPath = ffmpegPath;
         _invoker = new FFmpegInvoker(ffmpegPath);
         _width = width;
         _height = height;
@@ -57,9 +64,7 @@ public class FFmpegAV1Decoder : IVideoCodec, ICodecInfo, IDisposable
         if (span.Length == 0) return [];
 
         // 如果数据不是 IVF 容器格式，尝试自动检测并包装
-        var args = _width > 0 && _height > 0
-            ? $"-f ivf -i pipe:0 -f rawvideo -pix_fmt yuv420p -s {_width}x{_height} pipe:1"
-            : "-f ivf -i pipe:0 -f rawvideo -pix_fmt yuv420p pipe:1";
+        var args = FFmpegArgsBuilder.BuildDecodeArgs(VideoTypes.AV1, _options, _width, _height);
 
         var raw = IsIVFFormat(span)
             ? _invoker.ExecutePipeAsync(args, packet.Data.GetMemory()).GetAwaiter().GetResult()
@@ -67,19 +72,21 @@ public class FFmpegAV1Decoder : IVideoCodec, ICodecInfo, IDisposable
 
         if (raw == null || raw.Length == 0) return [];
 
+        var pixelFormat = _options.OutputPixelFormat;
+
         // 未知分辨率时尝试推定
         if (_width == 0 || _height == 0)
-            (_width, _height) = GuessResolution(raw.Length);
+            (_width, _height) = GuessResolution(raw.Length, pixelFormat);
 
         if (_width <= 0 || _height <= 0) return [];
 
-        var frameSize = _width * _height * 3 / 2;
+        var frameSize = VideoFrame.CalculateDataSize(_width, _height, pixelFormat);
         var frameCount = raw.Length / frameSize;
         var frames = new VideoFrame[frameCount];
 
         for (var i = 0; i < frameCount; i++)
         {
-            var frame = VideoFrame.Create(_width, _height, VideoTypes.YUV420P);
+            var frame = VideoFrame.Create(_width, _height, pixelFormat);
             var copyLen = Math.Min(frameSize, raw.Length - i * frameSize);
             Array.Copy(raw, i * frameSize, frame.Data, 0, copyLen);
 
@@ -141,10 +148,13 @@ public class FFmpegAV1Decoder : IVideoCodec, ICodecInfo, IDisposable
         return buf;
     }
 
-    private static (Int32, Int32) GuessResolution(Int32 rawSize)
+    private static (Int32, Int32) GuessResolution(Int32 rawSize, VideoTypes pixelFormat)
     {
         foreach (var (w, h) in new[] { (3840, 2160), (2560, 1440), (1920, 1080), (1280, 720), (960, 540), (640, 480), (352, 288) })
-            if (rawSize % (w * h * 3 / 2) == 0) return (w, h);
+        {
+            var frameSize = VideoFrame.CalculateDataSize(w, h, pixelFormat);
+            if (frameSize > 0 && rawSize % frameSize == 0) return (w, h);
+        }
         return (1920, 1080);
     }
 

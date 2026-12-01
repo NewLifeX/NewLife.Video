@@ -12,6 +12,7 @@ namespace NewLife.Video.Codecs;
 public class FFmpegH264Decoder : IVideoCodec, ICodecInfo, IDisposable
 {
     private readonly FFmpegInvoker _invoker;
+    private readonly FFmpegCodecOptions _options;
     private Int32 _width;
     private Int32 _height;
 
@@ -27,6 +28,9 @@ public class FFmpegH264Decoder : IVideoCodec, ICodecInfo, IDisposable
     /// <summary>有状态编解码器</summary>
     public Boolean IsStateful => true;
 
+    /// <summary>编解码选项（硬件解码器、输出像素格式等）</summary>
+    public FFmpegCodecOptions Options => _options;
+
     /// <summary>视频宽度（解码后可知）</summary>
     public Int32 Width => _width;
 
@@ -37,16 +41,19 @@ public class FFmpegH264Decoder : IVideoCodec, ICodecInfo, IDisposable
     /// <param name="ffmpegPath">FFmpeg 路径</param>
     /// <param name="width">视频宽度（已知时传入）</param>
     /// <param name="height">视频高度（已知时传入）</param>
-    public FFmpegH264Decoder(String ffmpegPath = null, Int32 width = 0, Int32 height = 0)
+    /// <param name="options">编解码选项，可指定 h264_cuvid/hevc_qsv 等硬件解码器与 hwaccel 参数</param>
+    public FFmpegH264Decoder(String ffmpegPath = null, Int32 width = 0, Int32 height = 0, FFmpegCodecOptions options = null)
     {
+        _options = options ?? new FFmpegCodecOptions();
+        if (ffmpegPath != null) _options.FFmpegPath = ffmpegPath;
         _invoker = new FFmpegInvoker(ffmpegPath);
         _width = width;
         _height = height;
     }
 
-    /// <summary>解码 H.264 数据为 YUV420P 帧</summary>
+    /// <summary>解码 H.264 数据为原始帧</summary>
     /// <param name="packet">H.264 编码数据包（裸流，不含容器）</param>
-    /// <returns>解码后的 YUV420P 帧数组</returns>
+    /// <returns>解码后的原始帧数组</returns>
     public VideoFrame[] Decode(VPacket packet)
     {
         if (packet?.Data == null) return [];
@@ -54,23 +61,21 @@ public class FFmpegH264Decoder : IVideoCodec, ICodecInfo, IDisposable
         var data = packet.Data.GetMemory();
         if (data.Length == 0) return [];
 
-        // 构建 ffmpeg 参数
-        var args = "-f h264 -i pipe:0 -f rawvideo -pix_fmt yuv420p pipe:1";
-        if (_width > 0 && _height > 0)
-            args = $"-f h264 -i pipe:0 -f rawvideo -pix_fmt yuv420p -s {_width}x{_height} pipe:1";
+        var args = FFmpegArgsBuilder.BuildDecodeArgs(VideoTypes.H264, _options, _width, _height);
 
         var raw = _invoker.ExecutePipeAsync(args, data).GetAwaiter().GetResult();
 
         if (raw == null || raw.Length == 0) return [];
 
-        // 如果不知道尺寸，从数据量反推（假设 YUV420P）
+        var pixelFormat = _options.OutputPixelFormat;
+
+        // 如果不知道尺寸，从数据量反推
         if (_width == 0 || _height == 0)
         {
-            // 尝试常见分辨率
             foreach (var (w, h) in CommonResolutions)
             {
-                var expectedSize = w * h * 3 / 2;
-                if (raw.Length % expectedSize == 0)
+                var expectedSize = VideoFrame.CalculateDataSize(w, h, pixelFormat);
+                if (expectedSize > 0 && raw.Length % expectedSize == 0)
                 {
                     _width = w;
                     _height = h;
@@ -81,13 +86,13 @@ public class FFmpegH264Decoder : IVideoCodec, ICodecInfo, IDisposable
 
         if (_width <= 0 || _height <= 0) return [];
 
-        var frameSize = _width * _height * 3 / 2;
+        var frameSize = VideoFrame.CalculateDataSize(_width, _height, pixelFormat);
         var frameCount = raw.Length / frameSize;
         var frames = new VideoFrame[frameCount];
 
         for (var i = 0; i < frameCount; i++)
         {
-            var frame = VideoFrame.Create(_width, _height, VideoTypes.YUV420P);
+            var frame = VideoFrame.Create(_width, _height, pixelFormat);
             var copyLen = Math.Min(frameSize, raw.Length - i * frameSize);
             Array.Copy(raw, i * frameSize, frame.Data, 0, copyLen);
 

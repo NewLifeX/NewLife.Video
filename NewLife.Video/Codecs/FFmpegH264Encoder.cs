@@ -8,8 +8,8 @@ namespace NewLife.Video.Codecs;
 /// <remarks>
 /// 有状态编解码器（IsStateful=true），每个实例维护独立的编码参数。
 /// 使用管道通信：stdin 输入 YUV420P 原始帧 → stdout 输出 H.264 裸流。
-/// 支持通过 <paramref name="encoderName"/> 指定硬件编码器（如 h264_nvenc/h264_qsv/h264_amf），
-/// 通过 <paramref name="extraArgs"/> 透传额外 FFmpeg 编码参数。
+/// 支持通过构造参数 <c>encoderName</c> 指定硬件编码器（如 h264_nvenc/h264_qsv/h264_amf），
+/// 通过 <c>extraArgs</c> 透传额外 FFmpeg 编码参数。
 /// </remarks>
 public class FFmpegH264Encoder : IVideoCodec, ICodecInfo, IDisposable
 {
@@ -32,6 +32,12 @@ public class FFmpegH264Encoder : IVideoCodec, ICodecInfo, IDisposable
 
     /// <summary>有状态编解码器</summary>
     public Boolean IsStateful => true;
+
+    /// <summary>编码器名称（libx264 或 h264_nvenc/h264_qsv/h264_amf 等）</summary>
+    public String EncoderName => _encoderName;
+
+    /// <summary>额外 FFmpeg 编码参数</summary>
+    public String ExtraArgs => _extraArgs;
 
     /// <summary>创建 H.264 编码器</summary>
     /// <param name="width">视频宽度</param>

@@ -11,11 +11,18 @@ public class FFmpegVP9Encoder : IVideoCodec, ICodecInfo, IDisposable
     private Int32 _width;
     private Int32 _height;
 
+    /// <summary>获取名称</summary>
     public String Name => "FFmpeg VP9 Encoder";
+    /// <summary>获取版本号</summary>
     public String Version => "1.0.0";
+    /// <summary>获取支持的编码类型</summary>
     public IReadOnlyCollection<VideoTypes> SupportedTypes => [VideoTypes.VP9];
+    /// <summary>是否有状态编解码器</summary>
     public Boolean IsStateful => true;
 
+    /// <summary>初始化 FFmpegVP9Encoder 实例</summary>
+    /// <param name="width">视频宽度</param>
+    /// <param name="height">视频高度</param>
     public FFmpegVP9Encoder(Int32 width = 640, Int32 height = 480)
     {
         _invoker = new FFmpegInvoker();
@@ -23,8 +30,14 @@ public class FFmpegVP9Encoder : IVideoCodec, ICodecInfo, IDisposable
         _height = height;
     }
 
+    /// <summary>解码视频数据包</summary>
+    /// <param name="packet">视频数据包</param>
+    /// <returns>解码得到的视频帧</returns>
     public VideoFrame[] Decode(VPacket packet) => throw new NotSupportedException(L.T("The VP9 encoder does not support decoding."));
 
+    /// <summary>编码视频帧</summary>
+    /// <param name="frames">待编码的视频帧</param>
+    /// <returns>编码后的视频数据包</returns>
     public VPacket Encode(VideoFrame[] frames)
     {
         if (frames == null || frames.Length == 0) return new VPacket { Data = new ArrayPacket(new Byte[0]), CodecType = VideoTypes.VP9 };
@@ -51,5 +64,6 @@ public class FFmpegVP9Encoder : IVideoCodec, ICodecInfo, IDisposable
         };
     }
 
+    /// <summary>释放资源</summary>
     public void Dispose() { }
 }
