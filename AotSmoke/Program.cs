@@ -8,6 +8,7 @@ using NewLife.Video.Converters;
 using NewLife.Video.Devices;
 using NewLife.Video.Flv;
 using NewLife.Video.FMp4;
+using NewLife.Video.IoT;
 using NewLife.Video.Processing;
 using NewLife.Video.Streaming;
 using NewLife.Video.Ts;
@@ -381,6 +382,173 @@ Check("VideoDeviceManager/ScreenCapture 枚举", () =>
     manager.RegisterBackend(new ScreenCaptureBackend());
     var devices = manager.GetDevices();
     Ensure(devices.Length > 0, "屏幕设备枚举为空");
+});
+
+Check("HLS 播放列表解析", () =>
+{
+    const String media = "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MAP:URI=\"init.mp4\"\n#EXTINF:4.0,\nseg1.m4s\n#EXT-X-ENDLIST\n";
+    var playlist = HlsPlaylist.Parse(media, new Uri("http://127.0.0.1/v/index.m3u8"));
+
+    Ensure(playlist.Segments.Count == 1, "分片数量错误");
+    Ensure(playlist.IsEndList, "应标记为点播列表");
+    Ensure(playlist.MapUri != null, "缺少 EXT-X-MAP");
+    Ensure(playlist.Segments[0].Duration == 4.0, "分片时长错误");
+});
+
+Check("RTCP 发送者报告与时钟映射", () =>
+{
+    var time = new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc);
+    var bytes = RtcpPacket.BuildSenderReport(7, RtcpClock.DateTimeToNtp(time), 90000);
+    var report = RtcpPacket.ParseAll(bytes)[0];
+
+    Ensure(report.PacketType == RtcpPacketType.SenderReport, "RTCP 类型错误");
+    Ensure(Math.Abs((report.GetNtpTime() - time).TotalSeconds) < 1, "NTP 时间偏差过大");
+
+    var clock = new RtcpClock(90000);
+    clock.Update(report);
+    Ensure(clock.IsSynchronized, "时钟未同步");
+    Ensure(Math.Abs((clock.RtpToTime(180000) - time).TotalSeconds - 1) < 0.01, "RTP→时间映射错误");
+});
+
+Check("MP4 音频轨流式写入→读取往返", () =>
+{
+    var path = TempPath(".mp4");
+    try
+    {
+        var audioFrames = new List<Byte[]>
+        {
+            Enumerable.Range(0, 32).Select(i => (Byte)(i + 1)).ToArray(),
+            Enumerable.Range(0, 32).Select(i => (Byte)(i + 40)).ToArray(),
+        };
+
+        using (var writer = new Mp4Writer(path, true))
+        {
+            writer.WriteMetadata(320, 240, VideoTypes.H264, 25);
+            writer.WriteAudioMetadata(8000, 1);
+            writer.WriteFrame(new VPacket { Data = new ArrayPacket(MakeAnnexBKeyFrame()), CodecType = VideoTypes.H264, IsKeyFrame = true });
+            foreach (var frame in audioFrames)
+                writer.WriteAudioFrame(new VPacket { Data = new ArrayPacket(frame) });
+        }
+
+        using var reader = new Mp4AudioReader(path);
+        Ensure(reader.AudioInfo.SampleRate == 8000, "音频采样率错误");
+        Ensure(reader.TotalFrames == 2, "音频帧数错误");
+
+        for (var i = 0; i < audioFrames.Count; i++)
+        {
+            var frame = reader.ReadAudioFrame();
+            Ensure(frame != null && frame.Data.SequenceEqual(audioFrames[i]), "音频帧内容不一致");
+        }
+    }
+    finally
+    {
+        try { if (File.Exists(path)) File.Delete(path); } catch { }
+    }
+});
+
+Check("fMP4 分片写入→读取往返", () =>
+{
+    var path = TempPath(".mp4");
+    try
+    {
+        using (var writer = new Fmp4SegmentWriter(path, 10))
+        {
+            writer.WriteMetadata(320, 240, VideoTypes.H264, 25);
+            writer.WriteFrame(new VPacket { Data = new ArrayPacket(MakeAnnexBKeyFrame()), CodecType = VideoTypes.H264, IsKeyFrame = true });
+            writer.WriteFrame(new VPacket { Data = new ArrayPacket(new Byte[] { 0, 0, 0, 1, 0x41, 0x9A, 0x80 }), CodecType = VideoTypes.H264 });
+        }
+
+        using var reader = new Fmp4SegmentReader(path);
+        Ensure(reader.VideoCodecType == VideoTypes.H264, "fMP4 编码类型错误");
+        Ensure(reader.TotalFrames == 2, "fMP4 样本数错误");
+        Ensure(reader.ReadFrame()?.IsKeyFrame == true, "首样本应为关键帧");
+        Ensure(reader.ReadFrame() != null, "次样本缺失");
+    }
+    finally
+    {
+        try { if (File.Exists(path)) File.Delete(path); } catch { }
+    }
+});
+
+Check("媒体信息解析（ffprobe 文本）", () =>
+{
+    const String text = "format_name=mp4\nduration=2.0\nbit_rate=1000\n[STREAM]\ncodec_type=video\ncodec_name=h264\nwidth=320\nheight=240\nr_frame_rate=25/1\n[/STREAM]\n";
+    var info = MediaInfoProbe.ParseFFprobeText(text, "a.mp4");
+
+    Ensure(info.Duration == 2000, "时长解析错误");
+    Ensure(info.VideoStreams.Count == 1 && info.VideoStreams[0].Width == 320, "视频流解析错误");
+    Ensure(info.VideoStreams[0].FrameRate == 25, "帧率解析错误");
+});
+
+Check("ONVIF 鉴权与事件解析", () =>
+{
+    var token = OnvifSecurity.BuildUsernameToken("admin", "pass");
+    Ensure(token.Contains("PasswordDigest"), "缺少 PasswordDigest");
+
+    const String challenge = "Digest realm=\"cam\", nonce=\"abc\", qop=\"auth\"";
+    Ensure(OnvifSecurity.BuildDigestHeader(challenge, "admin", "pass", "POST", "/onvif")?.Contains("response=") == true, "Digest 头生成失败");
+
+    const String events = "<Envelope><Body><NotificationMessage><Topic>tns1:VideoSource/MotionAlarm</Topic><Message><Data><SimpleItem Name=\"State\" Value=\"true\"/></Data></Message></NotificationMessage></Body></Envelope>";
+    var list = OnvifEventClient.ParseEvents(events);
+    Ensure(list.Count == 1 && list[0].IsMotion, "移动侦测事件解析失败");
+});
+
+Check("GB28181 目录/PTZ/回放报文", () =>
+{
+    var query = Gb28181Xml.BuildCatalogQuery("34020000001320000001", 3);
+    Ensure(query.Contains("<CmdType>Catalog</CmdType>"), "目录查询报文错误");
+
+    var ptz = Gb28181Xml.BuildPtzControl("34020000001320000002", Gb28181Xml.BuildPtzCommand(up: true));
+    Ensure(ptz.Contains("<PTZCmd>0800400000000000</PTZCmd>"), "PTZ 控制报文错误");
+
+    var sdp = Gb28181Playback.BuildPlaybackSdp("0000001234", "127.0.0.1", 20000, DateTime.UtcNow, DateTime.UtcNow.AddMinutes(1));
+    Ensure(sdp.Contains("s=Playback"), "回放 SDP 错误");
+});
+
+Check("图像水印叠加（Imaging 合成）", () =>
+{
+    var watermark = NewLife.Imaging.ImageFrame.Create(4, 4, NewLife.Imaging.PixelFormat.Bgra32);
+    var overlay = new ImageWatermarkOverlay(watermark, 0, 0);
+    var frame = VideoFrame.Create(16, 16, VideoTypes.RGB24);
+
+    var result = overlay.ProcessFrame(frame);
+    Ensure(result.PixelFormat == VideoTypes.BGRA32, "水印输出格式错误");
+    Ensure(result.Width == 16 && result.Height == 16, "水印输出尺寸错误");
+});
+
+Check("持续录像器切片", () =>
+{
+    var dir = Path.Combine(Path.GetTempPath(), "aotsmoke_rec_" + Guid.NewGuid().ToString("N"));
+    try
+    {
+        using var recorder = new StreamRecorder(new StreamRecorderOptions { Directory = dir, Extension = ".flv", MaxFrames = 1 });
+        recorder.WriteMetadata(64, 48, VideoTypes.H264, 25);
+        recorder.Write(new VPacket { Data = new ArrayPacket(MakeAnnexBKeyFrame()), CodecType = VideoTypes.H264, IsKeyFrame = true, PTS = 0 });
+        recorder.Write(new VPacket { Data = new ArrayPacket(MakeAnnexBKeyFrame()), CodecType = VideoTypes.H264, IsKeyFrame = true, PTS = 40 });
+        recorder.Stop();
+
+        Ensure(recorder.GetRecordings().Count == 2, "录像切片数量错误");
+    }
+    finally
+    {
+        try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch { }
+    }
+});
+
+Check("系统编解码后端探测", () =>
+{
+    var status = SystemCodecBackends.GetStatus();
+    Ensure(status.Count == 3, "系统后端数量错误");
+
+    var decoder = SystemCodecBackends.CreateDecoder(VideoTypes.H264, 320, 240);
+    Ensure(decoder != null, "解码器创建失败");
+});
+
+Check("10bit 帧转 RGB24", () =>
+{
+    var frame = VideoFrame.Create(8, 8, VideoTypes.YUV420P10LE);
+    var rgb = PixelFormatConverter.ToRgb24(frame);
+    Ensure(rgb.Length == 8 * 8 * 3, "高位深转换输出长度错误");
 });
 
 Console.WriteLine($"===== 结果：通过 {passed}，失败 {failures.Count}，共 {passed + failures.Count} =====");
