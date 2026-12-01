@@ -106,68 +106,93 @@ public class RtpH264Packetizer
     /// <summary>将 RTP 包反封装为 NAL 单元数组</summary>
     /// <param name="packets">RTP 包序列（同一帧）</param>
     /// <returns>NAL 单元数组</returns>
+    /// <remarks>FU-A 重组先扫描整组长度再一次分配，避免逐片扩容引起的多次拷贝</remarks>
     public Byte[][] Depacketize(RtpPacket[] packets)
     {
         if (packets == null || packets.Length == 0) return [];
 
         var nals = new List<Byte[]>();
+        var lastLen = 0; // nals[^1] 的已填充长度，用于后续分片原地追加
 
-        foreach (var packet in packets)
+        for (var i = 0; i < packets.Length; i++)
         {
-            if (packet.Data == null || packet.Data.Length < 1) continue;
+            var data = packets[i].Data;
+            if (data == null || data.Length < 1) continue;
 
-            var nalType = packet.Data[0] & 0x1F;
+            var nalType = data[0] & 0x1F;
 
             if (nalType is >= 1 and <= 23)
             {
                 // 单 NAL 单元模式
-                nals.Add(packet.Data);
-            }
-            else if (nalType == 28) // FU-A
-            {
-                if (packet.Data.Length < 2) continue;
-
-                var fuHeader = packet.Data[1];
-                var start = (fuHeader & 0x80) != 0;
-                var end = (fuHeader & 0x40) != 0;
-
-                // 重组 FU-A
-                if (start)
-                {
-                    var originalNalHeader = (Byte)((packet.Data[0] & 0xE0) | (fuHeader & 0x1F));
-                    var nalData = new Byte[1 + packet.Data.Length - 2];
-                    var nw = new SpanWriter(nalData);
-                    nw.WriteByte(originalNalHeader);
-                    packet.Data.AsSpan(2).CopyTo(nw.GetSpan(packet.Data.Length - 2));
-                    nw.Advance(packet.Data.Length - 2);
-                    nals.Add(nalData);
-                }
-                else if (nals.Count > 0)
-                {
-                    // 将后续 FU-A 片段追加到最后一个 NAL
-                    var lastNal = nals[^1];
-                    var appendSize = packet.Data.Length - 2;
-                    var newNal = new Byte[lastNal.Length + appendSize];
-                    lastNal.AsSpan().CopyTo(newNal);
-                    packet.Data.AsSpan(2, appendSize).CopyTo(newNal.AsSpan(lastNal.Length));
-                    nals[^1] = newNal;
-                }
+                nals.Add(data);
+                lastLen = data.Length;
             }
             else if (nalType == 24) // STAP-A
             {
                 // 聚合包：解出多个 NAL
                 var offset = 1;
-                while (offset + 2 <= packet.Data.Length)
+                while (offset + 2 <= data.Length)
                 {
-                    var sr = new SpanReader(packet.Data, offset) { IsLittleEndian = false };
-                    var nalSize = sr.ReadUInt16();
+                    var nalSize = (data[offset] << 8) | data[offset + 1];
                     offset += 2;
-                    if (nalSize == 0 || offset + nalSize > packet.Data.Length) break;
+                    if (nalSize == 0 || offset + nalSize > data.Length) break;
 
-                    var nalSpan = packet.Data.AsSpan(offset, nalSize);
-                    var nal = nalSpan.ToArray();
+                    var nal = data.AsSpan(offset, nalSize).ToArray();
                     nals.Add(nal);
+                    lastLen = nal.Length;
                     offset += nalSize;
+                }
+            }
+            else if (nalType == 28) // FU-A
+            {
+                if (data.Length < 2) continue;
+
+                var fuHeader = data[1];
+                if ((fuHeader & 0x80) != 0)
+                {
+                    // 起始分片：先扫描整组长度，一次分配后逐片拷入
+                    var payload = 0;
+                    var end = i;
+                    for (var j = i; j < packets.Length; j++)
+                    {
+                        var d = packets[j].Data;
+                        if (d == null || d.Length < 2 || (d[0] & 0x1F) != 28) break;
+                        if (j > i && (d[1] & 0x80) != 0) break;
+
+                        payload += d.Length - 2;
+                        end = j;
+                    }
+
+                    var nalData = new Byte[1 + payload];
+                    nalData[0] = (Byte)((data[0] & 0xE0) | (fuHeader & 0x1F));
+
+                    var pos = 1;
+                    for (var j = i; j <= end; j++)
+                    {
+                        var d = packets[j].Data;
+                        var len = d.Length - 2;
+                        Array.Copy(d, 2, nalData, pos, len);
+                        pos += len;
+                    }
+
+                    nals.Add(nalData);
+                    lastLen = nalData.Length;
+                    i = end;
+                }
+                else if (nals.Count > 0)
+                {
+                    // 无起始标记的中间分片：追加到最近一个 NAL，容量不足时按倍增长
+                    var last = nals[^1];
+                    var appendSize = data.Length - 2;
+                    if (lastLen + appendSize > last.Length)
+                    {
+                        var grown = new Byte[Math.Max(lastLen + appendSize, last.Length * 2)];
+                        Array.Copy(last, grown, lastLen);
+                        nals[^1] = last = grown;
+                    }
+
+                    Array.Copy(data, 2, last, lastLen, appendSize);
+                    lastLen += appendSize;
                 }
             }
         }

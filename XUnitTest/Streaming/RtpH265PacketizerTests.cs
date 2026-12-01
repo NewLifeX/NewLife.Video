@@ -115,4 +115,36 @@ public class RtpH265PacketizerTests
         Assert.Empty(_packetizer.Packetize(null, 0, 0));
         Assert.Empty(_packetizer.Packetize([], 0, 0));
     }
+
+    [Fact(DisplayName = "RTP H.265缺结束标记的残片被丢弃")]
+    public void Depacketize_IncompleteFragments_Discarded()
+    {
+        var nal = new Byte[3000];
+        nal[0] = 0x40;
+        nal[1] = 0x01;
+        for (var i = 2; i < nal.Length; i++) nal[i] = (Byte)(i % 251 + 1);
+
+        var packets = _packetizer.Packetize([nal], 90000, 5);
+        Assert.True(packets.Length > 2);
+
+        // 去掉末片（结束标记所在），其余分片不足以成帧
+        var broken = packets.AsSpan(0, packets.Length - 1).ToArray();
+        Assert.Empty(_packetizer.Depacketize(broken));
+    }
+
+    [Fact(DisplayName = "RTP H.265多片重组一次成帧")]
+    public void Depacketize_MultiFragments_ReassemblesOnce()
+    {
+        var nal = new Byte[5000];
+        nal[0] = 0x26; // IDR_W_RADL (type=19)
+        nal[1] = 0x01;
+        for (var i = 2; i < nal.Length; i++) nal[i] = (Byte)(i % 249 + 1);
+
+        var packets = _packetizer.Packetize([nal], 90000, 42);
+        var nals = _packetizer.Depacketize(packets);
+
+        Assert.Single(nals);
+        Assert.Equal(nal.Length, nals[0].Length);
+        Assert.Equal(nal, nals[0]);
+    }
 }

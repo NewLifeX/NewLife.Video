@@ -111,65 +111,94 @@ public class RtpH265Packetizer
     /// <summary>将 RTP 包反封装为 NAL 单元数组</summary>
     /// <param name="packets">RTP 包序列</param>
     /// <returns>NAL 单元数组</returns>
+    /// <remarks>FU-A 重组先扫描整组长度再一次分配，避免逐字节累加与多次扩容</remarks>
     public Byte[][] Depacketize(RtpPacket[] packets)
     {
         if (packets == null || packets.Length == 0) return [];
 
         var nals = new List<Byte[]>();
-        var fragmentedNal = new List<Byte>();
 
-        foreach (var packet in packets)
+        for (var i = 0; i < packets.Length; i++)
         {
-            if (packet.Data == null || packet.Data.Length < 2) continue;
+            var data = packets[i].Data;
+            if (data == null || data.Length < 2) continue;
 
-            var nalHeader = (UInt16)((packet.Data[0] << 8) | packet.Data[1]);
+            var nalHeader = (UInt16)((data[0] << 8) | data[1]);
             var nalType = (nalHeader >> 9) & 0x3F;
 
             if (nalType < 48)
             {
                 // 单 NAL 单元模式
-                nals.Add(packet.Data);
-            }
-            else if (nalType == 49) // FU-A
-            {
-                if (packet.Data.Length < 4) continue;
-
-                var fuHeader = (UInt16)((packet.Data[2] << 8) | packet.Data[3]);
-                var start = (fuHeader & 0x8000) != 0;
-                var end = (fuHeader & 0x4000) != 0;
-
-                if (start)
-                {
-                    fragmentedNal.Clear();
-                    // 重构 NAL header: 保留 FU indicator 中的 F、LayerId、TID，替换 NAL type
-                    var originalNalHeader = (UInt16)((nalHeader & 0x81FF) | ((fuHeader & 0x3F) << 9));
-                    fragmentedNal.Add((Byte)(originalNalHeader >> 8));
-                    fragmentedNal.Add((Byte)(originalNalHeader & 0xFF));
-                }
-
-                // 追加 FU 数据
-                for (var i = 4; i < packet.Data.Length; i++)
-                    fragmentedNal.Add(packet.Data[i]);
-
-                if (end)
-                {
-                    nals.Add(fragmentedNal.ToArray());
-                    fragmentedNal.Clear();
-                }
+                nals.Add(data);
             }
             else if (nalType == 48) // AP (聚合包)
             {
-                var sr = new SpanReader(packet.Data, 2) { IsLittleEndian = false };
-                while (sr.Capacity - sr.Position >= 2)
+                var offset = 2;
+                while (offset + 2 <= data.Length)
                 {
-                    var nalSize = sr.ReadUInt16();
-                    if (nalSize == 0 || sr.Capacity - sr.Position < nalSize) break;
+                    var nalSize = (data[offset] << 8) | data[offset + 1];
+                    offset += 2;
+                    if (nalSize == 0 || offset + nalSize > data.Length) break;
 
-                    var nalSpan = packet.Data.AsSpan((Int32)sr.Position, nalSize);
-                    var nal = nalSpan.ToArray();
-                    nals.Add(nal);
-                    sr.ReadBytes(nalSize);
+                    nals.Add(data.AsSpan(offset, nalSize).ToArray());
+                    offset += nalSize;
                 }
+            }
+            else if (nalType == 49) // FU-A
+            {
+                if (data.Length < 4) continue;
+
+                var fuHeader = (UInt16)((data[2] << 8) | data[3]);
+                var start = (fuHeader & 0x8000) != 0;
+
+                // 扫描本组分片：起始分片开始，遇到下一个起始分片或非分片包结束
+                var payload = 0;
+                var end = i;
+                var lastHasEnd = false;
+                for (var j = i; j < packets.Length; j++)
+                {
+                    var d = packets[j].Data;
+                    if (d == null || d.Length < 4) break;
+
+                    var fh = (UInt16)((d[2] << 8) | d[3]);
+                    if ((fh & 0x8000) != 0 && j > i) break;
+
+                    payload += d.Length - 4;
+                    end = j;
+                    lastHasEnd = (fh & 0x4000) != 0;
+
+                    // 与原实现一致：遇到结束分片即产出该 NAL，后续分片另起一组
+                    if (lastHasEnd) break;
+                }
+
+                // 缺少结束标记的残片按原实现丢弃
+                if (!lastHasEnd)
+                {
+                    i = end;
+                    continue;
+                }
+
+                var headerBytes = start ? 2 : 0;
+                var nalData = new Byte[headerBytes + payload];
+                if (start)
+                {
+                    // 重构 NAL header: 保留 FU indicator 中的 F、LayerId、TID，替换 NAL type
+                    var originalNalHeader = (UInt16)((nalHeader & 0x81FF) | ((fuHeader & 0x3F) << 9));
+                    nalData[0] = (Byte)(originalNalHeader >> 8);
+                    nalData[1] = (Byte)(originalNalHeader & 0xFF);
+                }
+
+                var pos = headerBytes;
+                for (var j = i; j <= end; j++)
+                {
+                    var d = packets[j].Data;
+                    var len = d.Length - 4;
+                    Array.Copy(d, 4, nalData, pos, len);
+                    pos += len;
+                }
+
+                nals.Add(nalData);
+                i = end;
             }
         }
 

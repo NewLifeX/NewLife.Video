@@ -51,6 +51,8 @@ public class RtmpClient : IDisposable
     /// <summary>是否已连接</summary>
     public Boolean IsConnected => _tcpClient?.Connected ?? false;
 
+    /// <summary>初始化 RtmpClient 实例</summary>
+    /// <param name="url">地址</param>
     public RtmpClient(String url) { _url = url ?? throw new ArgumentNullException(nameof(url)); ParseUrl(); }
 
     #region 连接
@@ -75,6 +77,8 @@ public class RtmpClient : IDisposable
         else { _appName = pathPart; _streamName = ""; }
     }
 
+    /// <summary>异步连接</summary>
+    /// <returns>异步任务</returns>
     public async Task<Boolean> ConnectAsync()
     {
         if (IsConnected) return true;
@@ -394,6 +398,7 @@ public class RtmpClient : IDisposable
         }
     }
 
+    /// <summary>断开连接</summary>
     public void Disconnect()
     {
         _keepaliveCts?.Cancel();
@@ -404,6 +409,7 @@ public class RtmpClient : IDisposable
 
     #endregion
 
+    /// <summary>释放资源</summary>
     public void Dispose()
     {
         Disconnect();

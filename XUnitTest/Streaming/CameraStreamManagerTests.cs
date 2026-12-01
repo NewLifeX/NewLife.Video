@@ -51,6 +51,23 @@ public class CameraStreamManagerTests
         Assert.Equal(3, mgr.CameraCount);
     }
 
+    [Fact(DisplayName = "CameraStreamManager 注册流到分发中心")]
+    public void AddCamera_RegistersHubStream()
+    {
+        using var mgr = new CameraStreamManager();
+        mgr.AddCamera("cam1", "rtsp://192.168.1.64/stream");
+
+        var info = mgr.Hub.GetInfo("cam1");
+        Assert.NotNull(info);
+        Assert.Equal("cam1", info.StreamId);
+
+        using var subscription = mgr.Hub.Subscribe("cam1");
+        Assert.NotNull(subscription);
+
+        mgr.RemoveCamera("cam1");
+        Assert.Null(mgr.Hub.GetInfo("cam1"));
+    }
+
     [Fact(DisplayName = "CameraStreamManager Dispose 安全")]
     public void Dispose_Safe()
     {

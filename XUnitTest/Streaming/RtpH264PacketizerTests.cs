@@ -166,4 +166,43 @@ public class RtpH264PacketizerTests
         Assert.Empty(_packetizer.Depacketize(null));
         Assert.Empty(_packetizer.Depacketize([]));
     }
+
+    [Fact(DisplayName = "RTP解包单包NAL与后续分片各自独立")]
+    public void Depacketize_SingleNalThenFuA_Separates()
+    {
+        var sps = new Byte[] { 0x67, 0x42, 0x00, 0x1E };
+        var idr = new Byte[3000];
+        idr[0] = 0x65;
+        for (var i = 1; i < idr.Length; i++) idr[i] = (Byte)(i % 251 + 1);
+
+        var packets = _packetizer.Packetize([sps, idr], 90000, 7);
+        var nals = _packetizer.Depacketize(packets);
+
+        Assert.Equal(2, nals.Length);
+        Assert.Equal(sps, nals[0]);
+        Assert.Equal(idr, nals[1]);
+    }
+
+    [Fact(DisplayName = "RTP解包孤立分片追加到最近 NAL")]
+    public void Depacketize_OrphanFragment_AppendsToLastNal()
+    {
+        // 首片带起始位，随后一个丢失起始位的分片仍应并入同一 NAL（保持既有行为）
+        var idr = new Byte[3000];
+        idr[0] = 0x65;
+        for (var i = 1; i < idr.Length; i++) idr[i] = (Byte)(i % 200 + 1);
+
+        var packets = _packetizer.Packetize([idr], 90000, 1);
+        Assert.True(packets.Length > 1);
+
+        // 拆出首片，其余分片清掉起始位后作为孤立分片追加
+        var first = packets[0];
+        var orphan = new Byte[packets[1].Data.Length];
+        Array.Copy(packets[1].Data, orphan, orphan.Length);
+        orphan[1] &= 0x3F; // 清除 Start 位
+
+        var nals = _packetizer.Depacketize([first, new RtpPacket { Data = orphan, SequenceNumber = 2 }]);
+
+        Assert.Single(nals);
+        Assert.Equal(1 + (first.Data.Length - 2) + (orphan.Length - 2), nals[0].Length);
+    }
 }

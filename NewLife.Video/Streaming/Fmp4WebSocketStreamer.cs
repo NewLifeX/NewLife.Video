@@ -50,14 +50,21 @@ public class Fmp4WebSocketStreamer : IDisposable
 
     /// <summary>推一帧视频数据（每帧自动封装为 fMP4 分段）</summary>
     /// <param name="frame">视频帧数据包</param>
-    public void PushFrame(VPacket frame)
+    public void PushFrame(VPacket frame) => PushFrame(frame, 1920, 1080, 30);
+
+    /// <summary>推一帧视频数据并指定 fMP4 元数据</summary>
+    /// <param name="frame">视频帧数据包</param>
+    /// <param name="width">视频宽度</param>
+    /// <param name="height">视频高度</param>
+    /// <param name="frameRate">帧率</param>
+    public void PushFrame(VPacket frame, Int32 width, Int32 height, Double frameRate)
     {
         if (frame?.Data == null) return;
 
         using var ms = new MemoryStream();
         using (var writer = new Fmp4SegmentWriter(ms, segmentFrames: 1, leaveOpen: true))
         {
-            writer.WriteMetadata(1920, 1080, frame.CodecType, 30);
+            writer.WriteMetadata(width, height, frame.CodecType, frameRate);
             writer.WriteFrame(frame);
         }
         var segmentData = ms.ToArray();

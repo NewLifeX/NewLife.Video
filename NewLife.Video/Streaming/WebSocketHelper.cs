@@ -13,8 +13,17 @@ internal static class WebSocketHelper
     /// <param name="tcpClient">已连接的 TcpClient</param>
     /// <param name="receiveTimeout">接收握手请求超时（毫秒）</param>
     /// <returns>握手成功返回 true</returns>
-    public static Boolean PerformHandshake(TcpClient tcpClient, Int32 receiveTimeout = 5000)
+    public static Boolean PerformHandshake(TcpClient tcpClient, Int32 receiveTimeout = 5000) =>
+        PerformHandshake(tcpClient, out _, receiveTimeout);
+
+    /// <summary>从 TcpClient 执行 WebSocket 握手，并返回请求路径</summary>
+    /// <param name="tcpClient">已连接的 TcpClient</param>
+    /// <param name="path">握手请求路径</param>
+    /// <param name="receiveTimeout">接收握手请求超时（毫秒）</param>
+    /// <returns>握手成功返回 true</returns>
+    public static Boolean PerformHandshake(TcpClient tcpClient, out String path, Int32 receiveTimeout = 5000)
     {
+        path = null;
         if (tcpClient == null) throw new ArgumentNullException(nameof(tcpClient));
 
         var stream = tcpClient.GetStream();
@@ -45,8 +54,11 @@ internal static class WebSocketHelper
         if (lines.Length < 1) return false;
 
         var requestLine = lines[0];
-        if (!requestLine.StartsWith("GET "))
+        var requestParts = requestLine.Split(' ');
+        if (requestParts.Length < 2 || !String.Equals(requestParts[0], "GET", StringComparison.OrdinalIgnoreCase))
             return false;
+
+        path = requestParts[1];
 
         // 解析头
         var headers = new Dictionary<String, String>(StringComparer.OrdinalIgnoreCase);

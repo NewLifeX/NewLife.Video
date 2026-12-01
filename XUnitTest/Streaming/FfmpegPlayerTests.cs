@@ -53,4 +53,40 @@ public class FfmpegPlayerTests
         // 未 Start 不应崩溃
         Assert.False(player.IsPlaying);
     }
+
+    [Fact(DisplayName = "FfmpegPlayer 实现 IPlayerControl 接口")]
+    public void Implements_IPlayerControl()
+    {
+        using var player = new FfmpegPlayer();
+
+        Assert.IsAssignableFrom<IPlayerControl>(player);
+    }
+
+    [Fact(DisplayName = "FfmpegPlayer Seek 未设置源抛出异常")]
+    public void Seek_NoSource_Throws()
+    {
+        using var player = new FfmpegPlayer();
+
+        Assert.Throws<InvalidOperationException>(() => player.Seek(TimeSpan.FromSeconds(1)));
+    }
+
+    [Fact(DisplayName = "FfmpegPlayer Seek 负数位置抛出异常")]
+    public void Seek_Negative_Throws()
+    {
+        using var player = new FfmpegPlayer();
+        player.Open("C:\\media\\sample.mp4");
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => player.Seek(TimeSpan.FromSeconds(-1)));
+    }
+
+    [Fact(DisplayName = "FfmpegPlayer 未播放时 Seek 仅记录位置不启动进程")]
+    public void Seek_WhenStopped_DoesNotPlay()
+    {
+        using var player = new FfmpegPlayer();
+        player.Open("C:\\media\\sample.mp4");
+
+        player.Seek(TimeSpan.FromSeconds(5));
+
+        Assert.False(player.IsPlaying);
+    }
 }

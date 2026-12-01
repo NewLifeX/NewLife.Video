@@ -20,7 +20,7 @@ namespace NewLife.Video.Streaming;
 /// player.Play();
 /// </code>
 /// </remarks>
-public class FfmpegPlayer : IDisposable
+public class FfmpegPlayer : IPlayerControl, IDisposable
 {
     private Process _process;
     private Thread _decodeThread;
@@ -84,7 +84,9 @@ public class FfmpegPlayer : IDisposable
 
         // 2. 启动解码进程
         var probesize = "-probesize 100M -analyzeduration 100M";
-        var args = $"{probesize} {_extraArgs} -i \"{_url}\" -f rawvideo -pix_fmt rgb24 -s {Width}x{Height} -an -vcodec rawvideo pipe:1";
+        var seek = _seekPosition != null ? $"-ss {_seekPosition.Value.TotalSeconds.ToString("0.###")} " : null;
+        var args = $"{probesize} {_extraArgs} {seek}-i \"{_url}\" -f rawvideo -pix_fmt rgb24 -s {Width}x{Height} -an -vcodec rawvideo pipe:1";
+        _seekPosition = null;
 
         var psi = new ProcessStartInfo
         {
@@ -127,6 +129,22 @@ public class FfmpegPlayer : IDisposable
     /// <summary>设置期望分辨率（自动探测优先于该值）</summary>
     public void SetResolution(Int32 width, Int32 height) { Width = width; Height = height; }
 
+    /// <summary>跳转到指定时间位置（仅对本地文件等可定位源有效）</summary>
+    /// <param name="position">目标位置</param>
+    /// <exception cref="ArgumentOutOfRangeException">位置为负数</exception>
+    /// <exception cref="InvalidOperationException">尚未设置播放源</exception>
+    /// <remarks>通过重新拉起 ffmpeg 并附加 -ss 实现；直播流通常不支持定位。</remarks>
+    public void Seek(TimeSpan position)
+    {
+        if (position < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(position), L.T("Seek position must not be negative."));
+        if (String.IsNullOrEmpty(_url)) throw new InvalidOperationException(L.T("Set a playback source first."));
+
+        var wasPlaying = IsPlaying;
+        Stop();
+        _seekPosition = position;
+        if (wasPlaying) Play();
+    }
+
     /// <summary>获取当前帧率统计</summary>
     public Double FrameRate { get; private set; }
 
@@ -142,6 +160,7 @@ public class FfmpegPlayer : IDisposable
     private String _url;
     private Int64 _frameCount;
     private DateTime _lastFpsCheck = DateTime.UtcNow;
+    private TimeSpan? _seekPosition;
 
     private void DecodeLoop()
     {

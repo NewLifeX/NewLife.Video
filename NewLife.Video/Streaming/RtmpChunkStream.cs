@@ -29,6 +29,8 @@ public class RtmpChunkStream
     /// <summary>发送的字节数</summary>
     public UInt32 BytesSent => _bytesSent;
 
+    /// <summary>初始化 RtmpChunkStream 实例</summary>
+    /// <param name="stream">目标流</param>
     public RtmpChunkStream(NetworkStream stream) => _stream = stream ?? throw new ArgumentNullException(nameof(stream));
 
     #region 写入

@@ -1,5 +1,6 @@
 using NewLife.Data;
 using NewLife.Video.Containers;
+using NewLife.Video.Distribution;
 using NewLife.Video.IoT;
 
 namespace NewLife.Video.Streaming;
@@ -13,6 +14,8 @@ public class CameraStreamManager : IDisposable
 {
     private readonly Dictionary<String, CameraStream> _cameras = [];
     private readonly Object _lock = new();
+    private readonly StreamHub _hub;
+    private readonly Boolean _ownsHub;
     private Timer _healthCheckTimer;
 
     /// <summary>摄像头数量</summary>
@@ -21,12 +24,18 @@ public class CameraStreamManager : IDisposable
     /// <summary>已连接的摄像头数量</summary>
     public Int32 ConnectedCount { get { lock (_lock) return _cameras.Values.Count(c => c.IsConnected); } }
 
+    /// <summary>流分发中心。每个摄像头以名称注册为一路流，可供多个订阅者消费</summary>
+    public StreamHub Hub => _hub;
+
     /// <summary>帧到达事件</summary>
     public event EventHandler<CameraFrameEventArgs> FrameReceived;
 
     /// <summary>创建摄像头管理器</summary>
-    public CameraStreamManager()
+    /// <param name="hub">流分发中心；为 null 时创建并托管内部实例</param>
+    public CameraStreamManager(StreamHub hub = null)
     {
+        _hub = hub ?? new StreamHub();
+        _ownsHub = hub == null;
         _healthCheckTimer = new Timer(HealthCheck, null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
     }
 
@@ -47,6 +56,8 @@ public class CameraStreamManager : IDisposable
                 Password = password,
             };
         }
+
+        _hub.RegisterStream(name);
     }
 
     /// <summary>移除摄像头</summary>
@@ -60,6 +71,8 @@ public class CameraStreamManager : IDisposable
                 _cameras.Remove(name);
             }
         }
+
+        _hub.UnregisterStream(name);
     }
 
     /// <summary>连接所有摄像头</summary>
@@ -94,8 +107,9 @@ public class CameraStreamManager : IDisposable
     {
         try
         {
-            var client = new RtspClient(cam.RtspUri);
+            var client = new RtspClient(cam.RtspUri, cam.Username, cam.Password);
             await client.ConnectAsync().ConfigureAwait(false);
+            await client.DescribeAsync().ConfigureAwait(false);
             await client.SetupAsync().ConfigureAwait(false);
             await client.PlayAsync().ConfigureAwait(false);
             cam.SetClient(client);
@@ -135,6 +149,7 @@ public class CameraStreamManager : IDisposable
                 if (packet != null)
                 {
                     cam.FrameCount++;
+                    _hub.Publish(cam.Name, packet);
                     FrameReceived?.Invoke(this, new CameraFrameEventArgs
                     {
                         CameraName = cam.Name,
@@ -163,7 +178,7 @@ public class CameraStreamManager : IDisposable
                 cam.LastFrameCount = cam.FrameCount;
 
                 if (!cam.IsConnected)
-                    ConnectCamera(cam);
+                    _ = ConnectCamera(cam);
             }
         }
     }
@@ -173,17 +188,25 @@ public class CameraStreamManager : IDisposable
     {
         _healthCheckTimer?.Dispose();
         DisconnectAll();
+
+        if (_ownsHub) _hub.Dispose();
     }
 }
 
 /// <summary>摄像头流</summary>
 public class CameraStream
 {
+    /// <summary>获取或设置名称</summary>
     public String Name { get; set; }
+    /// <summary>获取或设置 RTSP 地址</summary>
     public String RtspUri { get; set; }
+    /// <summary>获取或设置用户名</summary>
     public String Username { get; set; }
+    /// <summary>获取或设置密码</summary>
     public String Password { get; set; }
+    /// <summary>获取或设置 RTSP 客户端</summary>
     public RtspClient Client { get; private set; }
+    /// <summary>是否已连接</summary>
     public Boolean IsConnected => Client?.IsConnected ?? false;
     /// <summary>最近错误信息</summary>
     public String LastError { get; set; }
@@ -203,6 +226,8 @@ public class CameraStream
 /// <summary>摄像头帧事件参数</summary>
 public class CameraFrameEventArgs : EventArgs
 {
+    /// <summary>获取或设置摄像头名称</summary>
     public String CameraName { get; set; }
+    /// <summary>获取或设置视频数据包</summary>
     public VPacket Packet { get; set; }
 }
