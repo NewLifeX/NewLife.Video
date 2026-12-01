@@ -59,6 +59,15 @@ public class VideoDeviceManagerTests
         Assert.Throws<ArgumentNullException>(() => manager.RegisterBackend(null));
     }
 
+    [Fact(DisplayName = "VideoDeviceManager默认组合包含屏幕捕获")]
+    public void CreateDefault_ContainsScreenCapture()
+    {
+        var manager = VideoDeviceManager.CreateDefault();
+        var devices = manager.GetDevices();
+
+        Assert.Contains(devices, d => d.BackendType == "ScreenCapture");
+    }
+
     [Fact(DisplayName = "VideoCaptureFormat字符串表示正确")]
     public void VideoCaptureFormat_ToString_Correct()
     {

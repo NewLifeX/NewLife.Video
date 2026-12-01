@@ -1,3 +1,4 @@
+using NewLife;
 using NewLife.Video;
 using NewLife.Video.Devices;
 using Xunit;
@@ -20,18 +21,36 @@ public class V4L2BackendTests
         var devices = backend.EnumerateDevices();
 
         Assert.NotNull(devices);
-        // Windows 上返回空数组，Linux 上可能返回设备列表
+        // Windows 上返回空数组，Linux 上返回 /dev/video* 设备列表
     }
 
-    [Fact(DisplayName = "V4L2Backend CreateCaptureDevice 抛 NotSupportedException")]
-    public void CreateCaptureDevice_ThrowsNotSupported()
+    [Fact(DisplayName = "V4L2Backend 非Linux平台创建设备抛NotSupportedException")]
+    public void CreateCaptureDevice_NonLinux_Throws()
     {
-        var backend = new V4L2Backend();
+        if (Runtime.Linux) return;
 
         var ex = Assert.Throws<NotSupportedException>(() =>
-            backend.CreateCaptureDevice("/dev/video0", 640, 480, 30, VideoTypes.YUV420P));
+            new V4L2Backend().CreateCaptureDevice("/dev/video0", 640, 480, 30, VideoTypes.YUV420P));
 
         Assert.Contains("V4L2", ex.Message);
+    }
+
+    [Fact(DisplayName = "V4L2Backend 空设备ID返回null")]
+    public void CreateCaptureDevice_EmptyId_ReturnsNull()
+    {
+        var device = new V4L2Backend().CreateCaptureDevice("", 640, 480, 30, VideoTypes.YUV420P);
+
+        Assert.Null(device);
+    }
+
+    [Fact(DisplayName = "V4L2Backend Linux上不存在的设备节点返回null")]
+    public void CreateCaptureDevice_MissingNode_ReturnsNull()
+    {
+        if (!Runtime.Linux) return;
+
+        var device = new V4L2Backend().CreateCaptureDevice("/dev/video199", 640, 480, 30, VideoTypes.YUV420P);
+
+        Assert.Null(device);
     }
 
     [Fact(DisplayName = "V4L2Backend 实现 IVideoBackend 接口")]

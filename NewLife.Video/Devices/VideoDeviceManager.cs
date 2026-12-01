@@ -2,12 +2,26 @@ namespace NewLife.Video.Devices;
 
 /// <summary>视频设备管理器。枚举和管理视频捕获设备</summary>
 /// <remarks>
-/// 跨平台抽象层：Windows (DirectShow)、Linux (V4L2)。
-/// 当前为接口骨架，具体后端实现后续完善。
+/// 跨平台抽象层：Windows (DirectShow)、Linux (V4L2)、macOS (AVFoundation) 与屏幕捕获。
+/// 后端采用 FFmpeg 进程采集（见 <see cref="FFmpegCaptureDevice"/>），零原生绑定；
+/// 默认后端组合用 <see cref="CreateDefault"/> 创建，也可用 <see cref="RegisterBackend"/> 自行装配。
 /// </remarks>
 public class VideoDeviceManager
 {
     private readonly List<IVideoBackend> _backends = [];
+
+    /// <summary>创建带平台默认后端的管理器</summary>
+    /// <returns>已注册屏幕捕获与当前平台摄像头后端的管理器</returns>
+    public static VideoDeviceManager CreateDefault()
+    {
+        var manager = new VideoDeviceManager();
+        foreach (var backend in VideoBackendFactory.CreateDefaults())
+        {
+            manager.RegisterBackend(backend);
+        }
+
+        return manager;
+    }
 
     /// <summary>获取所有视频捕获设备</summary>
     /// <returns>设备信息列表</returns>

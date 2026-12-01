@@ -7,7 +7,7 @@ namespace NewLife.Video.Studio.Services;
 /// <summary>设备服务，封装 VideoDeviceManager + 帧渲染</summary>
 public class DeviceService : IDeviceService, IDisposable
 {
-    private readonly VideoDeviceManager _manager = new();
+    private readonly VideoDeviceManager _manager = VideoDeviceManager.CreateDefault();
     private IVideoCaptureDevice? _device;
     private Boolean _disposed;
 
