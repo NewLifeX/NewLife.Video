@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="Deterministic">
   <PropertyGroup>
     <TargetFrameworks>netstandard2.1;netstandard2.0;net461;net8.0;net10.0;net11.0</TargetFrameworks>
     <AssemblyTitle>NewLife Video Library</AssemblyTitle>
@@ -47,8 +47,9 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="NewLife.Audio" Version="1.2.2026.1022-beta0125" />
-    <PackageReference Include="NewLife.Core" Version="12.0.2026.1024" />
+    <PackageReference Include="NewLife.Audio" Version="1.4.2026.1201" />
+    <PackageReference Include="NewLife.Core" Version="12.1.2026.1201" />
+    <PackageReference Include="NewLife.Imaging" Version="1.0.2026.1130" />
   </ItemGroup>
 
   <ItemGroup>
