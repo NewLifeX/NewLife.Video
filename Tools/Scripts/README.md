@@ -9,6 +9,7 @@
 | `sync-readme-languages.ps1` | 按 `readme-languages.json` 生成各 README 的语言切换行 | `pwsh -File Tools/Scripts/sync-readme-languages.ps1 -Check` |
 | `sync-readme-package.ps1` | 从 `README.md` 生成 `README.nuget.md`，并校验 `PackageReadmeFile` | `pwsh -File Tools/Scripts/sync-readme-package.ps1 -Check` |
 | `check-readmes.ps1` | 校验 11 份 README 的标题数、代码围栏、链接数、locales 徽章、翻译说明与英文标题残留 | `pwsh -File Tools/Scripts/check-readmes.ps1` |
+| `prepare-ffmpeg-pluginserver.sh` | 在插件服务器上预下载 FFmpeg 并打包为 `ffmpeg-{平台}_v{版本}.zip`，供 FFmpegSetup 下载 | `bash Tools/Scripts/prepare-ffmpeg-pluginserver.sh`（Linux） |
 
 ## 本地化校验
 
