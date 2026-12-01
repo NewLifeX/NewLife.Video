@@ -13,7 +13,12 @@ public class FrameResizer : IVideoProcessor
     private readonly Int32 _targetHeight;
 
     /// <summary>支持的输入像素格式</summary>
-    public VideoTypes[] SupportedInputFormats => [VideoTypes.RGB24, VideoTypes.BGRA32, VideoTypes.YUV420P];
+    public VideoTypes[] SupportedInputFormats =>
+    [
+        VideoTypes.RGB24, VideoTypes.BGRA32, VideoTypes.YUV420P,
+        VideoTypes.BGR24, VideoTypes.RGBA32, VideoTypes.GRAY8,
+        VideoTypes.NV12, VideoTypes.NV21, VideoTypes.P010, VideoTypes.YUV420P10LE,
+    ];
 
     /// <summary>输出格式与输入格式相同</summary>
     public VideoTypes OutputFormat => VideoTypes.RGB24; // 默认 RGB24
@@ -55,7 +60,8 @@ public class FrameResizer : IVideoProcessor
         }
         else
         {
-            throw new NotSupportedException(L.T("Unsupported pixel format: {0}.", frame.PixelFormat));
+            // 其余格式（BGR24/RGBA32/GRAY8/NV12/高位深等）统一经像素转换器转 RGB24
+            rgbData = PixelFormatConverter.ToRgb24(frame);
         }
 
         // 最近邻缩放

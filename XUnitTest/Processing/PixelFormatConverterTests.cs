@@ -112,10 +112,10 @@ public class PixelFormatConverterTests
         Assert.NotEqual(bt601, bt709);
     }
 
-    [Fact(DisplayName = "SIMD 与标量边界的彩色转换结果一致")]
+    [Fact(DisplayName = "宽帧与窄帧首像素一致")]
     public void WideFrame_Matches_NarrowFrame()
     {
-        // 宽帧走 SIMD 分支，窄帧走标量分支，相同像素应得到相同结果
+        // 不同宽度的帧首像素应得到一致结果
         const Int32 narrowWidth = 4;
         const Int32 height = 2;
         const Int32 wideWidth = 64;
@@ -156,6 +156,129 @@ public class PixelFormatConverterTests
             data[y.Length + i * 2 + 1] = u[i];
         }
         return data;
+    }
+
+    [Theory(DisplayName = "YUV420P 批量转换与逐像素参考实现完全一致")]
+    [InlineData(2, 2)]
+    [InlineData(4, 4)]
+    [InlineData(6, 3)]
+    [InlineData(17, 4)]
+    [InlineData(31, 7)]
+    [InlineData(64, 16)]
+    public void Yuv420PToRgb24_Matches_PerPixelReference(Int32 width, Int32 height)
+    {
+        var yuv = BuildYuv420PBuffer(width, height);
+
+        foreach (var matrix in new[] { YuvMatrix.Bt601, YuvMatrix.Bt709 })
+        {
+            var expected = ReferenceYuv420PToRgb24(yuv, width, height, matrix);
+            var actual = PixelFormatConverter.YUV420PToRGB24(yuv, width, height, matrix);
+
+            Assert.Equal(expected, actual);
+        }
+    }
+
+    [Theory(DisplayName = "NV12/NV21 批量转换与逐像素参考实现完全一致")]
+    [InlineData(2, 2)]
+    [InlineData(4, 4)]
+    [InlineData(16, 4)]
+    [InlineData(64, 16)]
+    [InlineData(128, 8)]
+    public void NvToRgb24_Matches_PerPixelReference(Int32 width, Int32 height)
+    {
+        var frameSize = width * height;
+        var data = new Byte[frameSize + width * ((height + 1) / 2)];
+        for (var i = 0; i < data.Length; i++) data[i] = (Byte)(16 + i * 7 % 220);
+
+        Assert.Equal(ReferenceNvToRgb24(data, width, height, false), PixelFormatConverter.NV12ToRGB24(data, width, height));
+        Assert.Equal(ReferenceNvToRgb24(data, width, height, true), PixelFormatConverter.NV21ToRGB24(data, width, height));
+    }
+
+    [Theory(DisplayName = "YUV420P 直出 BGRA32 与 RGB24 换通道结果一致")]
+    [InlineData(2, 2)]
+    [InlineData(17, 4)]
+    [InlineData(64, 16)]
+    public void Yuv420PToBgra32_Matches_Rgb24Path(Int32 width, Int32 height)
+    {
+        var yuv = BuildYuv420PBuffer(width, height);
+
+        var rgb = PixelFormatConverter.YUV420PToRGB24(yuv, width, height);
+        var expected = PixelFormatConverter.RGB24ToBGRA32(rgb, width, height);
+        var actual = PixelFormatConverter.YUV420PToBGRA32(yuv, width, height);
+
+        Assert.Equal(expected, actual);
+
+        var frame = new VideoFrame { Width = width, Height = height, PixelFormat = VideoTypes.YUV420P, Data = yuv };
+        Assert.Equal(expected, PixelFormatConverter.ToBGRA32(frame));
+    }
+
+    private static Byte[] BuildYuv420PBuffer(Int32 width, Int32 height)
+    {
+        // 预留足够空间，覆盖奇数宽高时色度偏移的既有行为
+        var frameSize = width * height;
+        var data = new Byte[frameSize * 2 + 64];
+        for (var i = 0; i < data.Length; i++) data[i] = (Byte)(16 + i * 11 % 220);
+        return data;
+    }
+
+    private static (Int32 c0, Int32 c1, Int32 c2, Int32 c3, Int32 c4, Int32 shift) Coefficients(YuvMatrix matrix)
+        => matrix == YuvMatrix.Bt709 ? (313, 446, 108, 226, 564, 128) : (298, 409, 100, 208, 517, 128);
+
+    private static Byte Clamp(Int32 value) => value < 0 ? (Byte)0 : value > 255 ? (Byte)255 : (Byte)value;
+
+    private static Byte[] ReferenceYuv420PToRgb24(Byte[] yuv, Int32 width, Int32 height, YuvMatrix matrix)
+    {
+        var (c0, c1, c2, c3, c4, shift) = Coefficients(matrix);
+        var frameSize = width * height;
+        var rgb = new Byte[frameSize * 3];
+
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var yi = y * width + x;
+                var ui = frameSize + y / 2 * (width / 2) + x / 2;
+                var vi = frameSize + frameSize / 4 + y / 2 * (width / 2) + x / 2;
+
+                var c = yuv[yi] - 16;
+                var d = yuv[ui] - 128;
+                var e = yuv[vi] - 128;
+
+                var di = yi * 3;
+                rgb[di] = Clamp(c0 * c + c1 * e + shift >> 8);
+                rgb[di + 1] = Clamp(c0 * c - c2 * d - c3 * e + shift >> 8);
+                rgb[di + 2] = Clamp(c0 * c + c4 * d + shift >> 8);
+            }
+        }
+        return rgb;
+    }
+
+    private static Byte[] ReferenceNvToRgb24(Byte[] data, Int32 width, Int32 height, Boolean swapUV)
+    {
+        var (c0, c1, c2, c3, c4, shift) = Coefficients(YuvMatrix.Bt601);
+        var frameSize = width * height;
+        var rgb = new Byte[frameSize * 3];
+
+        for (var y = 0; y < height; y++)
+        {
+            for (var x = 0; x < width; x++)
+            {
+                var yi = y * width + x;
+                var ui = frameSize + y / 2 * width + x / 2 * 2;
+                var vi = ui + 1;
+                if (swapUV) (ui, vi) = (vi, ui);
+
+                var c = data[yi] - 16;
+                var d = data[ui] - 128;
+                var e = data[vi] - 128;
+
+                var di = yi * 3;
+                rgb[di] = Clamp(c0 * c + c1 * e + shift >> 8);
+                rgb[di + 1] = Clamp(c0 * c - c2 * d - c3 * e + shift >> 8);
+                rgb[di + 2] = Clamp(c0 * c + c4 * d + shift >> 8);
+            }
+        }
+        return rgb;
     }
 
     private static void FillYuv420P(Byte[] data, Int32 width, Int32 height)

@@ -23,6 +23,32 @@ public class VideoPipelineTests
         Assert.Equal(input.Height, output.Height);
     }
 
+    [Fact(DisplayName = "管线自动把YUV输入转换为处理器要求的RGB24")]
+    public void Pipeline_AutoConvertsFormat()
+    {
+        var pipeline = new VideoPipeline().Append(new ColorAdjuster(0.1, 1.0, 1.0));
+        var input = VideoFrame.Create(16, 16, VideoTypes.YUV420P);
+        for (var i = 0; i < input.Data.Length; i++) input.Data[i] = 128;
+
+        var output = pipeline.ProcessFrame(input);
+
+        Assert.Equal(VideoTypes.RGB24, output.PixelFormat);
+        Assert.Equal(16, output.Width);
+    }
+
+    [Fact(DisplayName = "管线输入格式已满足时不重复转换")]
+    public void Pipeline_NoConversionWhenFormatMatches()
+    {
+        var pipeline = new VideoPipeline().Append(new ColorAdjuster());
+        var input = VideoFrame.Create(8, 8, VideoTypes.RGB24);
+        for (var i = 0; i < input.Data.Length; i++) input.Data[i] = 100;
+
+        var output = pipeline.ProcessFrame(input);
+
+        Assert.Equal(VideoTypes.RGB24, output.PixelFormat);
+        Assert.Equal(8 * 8 * 3, output.Data.Length);
+    }
+
     [Fact(DisplayName = "管线单处理器正确传递帧")]
     public void SingleProcessor_ProcessesCorrectly()
     {

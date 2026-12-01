@@ -6,6 +6,12 @@ namespace NewLife.Video.Processing;
 /// <summary>视频转码器。提供一键式转码管线，内部编排容器读取→解码→帧处理→编码→容器写入</summary>
 public static class VideoTranscoder
 {
+    /// <summary>执行转码</summary>
+    /// <param name="inputPath">输入路径</param>
+    /// <param name="outputPath">输出路径</param>
+    /// <param name="options">转码选项</param>
+    /// <param name="progress">进度回调</param>
+    /// <returns>操作结果</returns>
     public static Boolean Transcode(String inputPath, String outputPath, TranscodeOptions options = null, Action<Int32> progress = null)
     {
         if (String.IsNullOrEmpty(inputPath)) throw new ArgumentNullException(nameof(inputPath));
@@ -101,6 +107,13 @@ public static class VideoTranscoder
         }
     }
 
+    /// <summary>异步执行转码</summary>
+    /// <param name="inputPath">输入路径</param>
+    /// <param name="outputPath">输出路径</param>
+    /// <param name="options">转码选项</param>
+    /// <param name="progress">进度回调</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>异步任务</returns>
     public static Task<Boolean> TranscodeAsync(String inputPath, String outputPath, TranscodeOptions options = null, Action<Int32> progress = null, CancellationToken cancellationToken = default)
     {
         return Task.Run(() => Transcode(inputPath, outputPath, options, progress), cancellationToken);
@@ -148,10 +161,16 @@ public static class VideoTranscoder
 /// <summary>转码选项</summary>
 public class TranscodeOptions
 {
+    /// <summary>获取或设置宽度</summary>
     public Int32 Width { get; set; }
+    /// <summary>获取或设置高度</summary>
     public Int32 Height { get; set; }
+    /// <summary>获取或设置码率</summary>
     public Int32 Bitrate { get; set; }
+    /// <summary>获取或设置帧率</summary>
     public Int32 FrameRate { get; set; }
+    /// <summary>获取或设置编码器名称</summary>
     public String EncoderName { get; set; }
+    /// <summary>获取或设置额外编码参数</summary>
     public String ExtraArgs { get; set; }
 }

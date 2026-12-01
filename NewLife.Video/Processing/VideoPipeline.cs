@@ -40,6 +40,7 @@ public class VideoPipeline : IVideoProcessor
     public Int32 Count => _processors.Count;
 
     /// <summary>处理视频帧，依次经过所有处理器</summary>
+    /// <remarks>处理器输入格式不匹配时自动插入 <see cref="ColorSpaceProcessor"/> 做格式转换（仅 RGB24/BGRA32 目标）</remarks>
     /// <param name="frame">输入帧</param>
     /// <returns>处理后的帧</returns>
     public VideoFrame ProcessFrame(VideoFrame frame)
@@ -49,8 +50,23 @@ public class VideoPipeline : IVideoProcessor
         var current = frame;
         foreach (var processor in _processors)
         {
+            current = EnsureInputFormat(current, processor);
             current = processor.ProcessFrame(current);
         }
         return current;
+    }
+
+    /// <summary>按处理器要求自动补齐输入格式</summary>
+    private static VideoFrame EnsureInputFormat(VideoFrame frame, IVideoProcessor processor)
+    {
+        var supported = processor.SupportedInputFormats;
+        if (supported == null || supported.Length == 0) return frame;
+        if (Array.IndexOf(supported, frame.PixelFormat) >= 0) return frame;
+
+        // 优先转 RGB24，其次处理器声明的第一个格式；只处理处理器通用目标，其余交给处理器自行报错
+        var target = Array.IndexOf(supported, VideoTypes.RGB24) >= 0 ? VideoTypes.RGB24 : supported[0];
+        if (target != VideoTypes.RGB24 && target != VideoTypes.BGRA32) return frame;
+
+        return new ColorSpaceProcessor(target).ProcessFrame(frame);
     }
 }

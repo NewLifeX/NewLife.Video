@@ -1,4 +1,6 @@
 using NewLife.Video.Codecs;
+using NewLife.Video.Imaging;
+using NewLife.Video.Processing;
 
 namespace NewLife.Video.Processing;
 
@@ -87,10 +89,14 @@ public class FrameSequenceEncoder
     }
 
     /// <summary>从图像文件路径序列生成视频</summary>
-    /// <param name="imagePaths">图像文件路径序列</param>
+    /// <param name="imagePaths">图像文件路径序列（PNG/JPEG/BMP/GIF/WebP/TIFF 等，经 NewLife.Imaging 解码）</param>
     /// <returns>编码后的视频数据包</returns>
+    /// <exception cref="ArgumentNullException">路径序列为空</exception>
+    /// <exception cref="InvalidOperationException">图像解码失败</exception>
     public VPacket EncodeFromFiles(IEnumerable<String> imagePaths)
     {
+        if (imagePaths == null) throw new ArgumentNullException(nameof(imagePaths));
+
         var paths = imagePaths.ToList();
         var frames = new List<VideoFrame>();
         var frameIdx = 0L;
@@ -99,16 +105,24 @@ public class FrameSequenceEncoder
         {
             if (!File.Exists(path)) continue;
 
-            var imgData = File.ReadAllBytes(path);
-            var frame = new VideoFrame
+            VideoFrame frame;
+            try
             {
-                Width = _width,
-                Height = _height,
-                PixelFormat = VideoTypes.RGB24,
-                Data = imgData,
-                Timestamp = (Int64)(frameIdx / _frameRate * 1000),
-                FrameIndex = frameIdx,
-            };
+                // 图像解码统一交给 NewLife.Imaging，避免把压缩字节当作像素数据
+                frame = NewLife.Imaging.ImageFile.Load(path).ToVideoFrame();
+            }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException(L.T("Failed to decode image file [{0}]: {1}", path, ex.Message), ex);
+            }
+
+            // 统一归一化为 RGB24，便于后续缩放与 YUV420P 转换
+            if (frame.PixelFormat != VideoTypes.RGB24)
+                frame = PixelFormatConverter.FromRgb24(PixelFormatConverter.ToRgb24(frame), frame.Width, frame.Height);
+
+            frame.Timestamp = (Int64)(frameIdx / _frameRate * 1000);
+            frame.FrameIndex = frameIdx;
+
             frames.Add(frame);
             frameIdx++;
         }

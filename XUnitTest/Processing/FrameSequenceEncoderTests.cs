@@ -78,4 +78,59 @@ public class FrameSequenceEncoderTests
 
         Assert.NotNull(result);
     }
+
+    [Fact(DisplayName = "FrameSequenceEncoder EncodeFromFiles 解码 PNG 图像序列并编码")]
+    public void EncodeFromFiles_PngFiles_EncodesVideo()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "nlvideo-imgseq-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var paths = new List<String>();
+            for (var i = 0; i < 2; i++)
+            {
+                var image = NewLife.Imaging.ImageFrame.Create(32, 24, NewLife.Imaging.PixelFormat.Rgb24);
+                var row = image.GetRowSpan(0);
+                for (var x = 0; x < row.Length; x += 3)
+                {
+                    row[x] = (Byte)(i == 0 ? 0 : 250);   // B
+                    row[x + 1] = 0;                       // G
+                    row[x + 2] = (Byte)(i == 0 ? 250 : 0); // R
+                }
+                for (var y = 1; y < image.Height; y++)
+                    image.GetRowSpan(y).CopyTo(image.GetRowSpan(0));
+
+                var path = Path.Combine(dir, $"frame{i}.png");
+                NewLife.Imaging.ImageFile.Save(image, path);
+                paths.Add(path);
+            }
+
+            var encoder = new FrameSequenceEncoder(32, 24, 10.0, VideoTypes.MJPEG);
+            var packet = encoder.EncodeFromFiles(paths);
+
+            Assert.NotNull(packet);
+            Assert.True(packet.Data != null && packet.Data.Length > 0, "图像序列应编码出有效码流");
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    [Fact(DisplayName = "FrameSequenceEncoder EncodeFromFiles 非图像文件抛 InvalidOperationException")]
+    public void EncodeFromFiles_NotAnImage_Throws()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "nlvideo-notimage-" + Guid.NewGuid().ToString("N") + ".png");
+        File.WriteAllText(path, "this is not an image");
+        try
+        {
+            var encoder = new FrameSequenceEncoder(32, 24, 10.0, VideoTypes.MJPEG);
+
+            Assert.Throws<InvalidOperationException>(() => encoder.EncodeFromFiles([path]));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
 }
