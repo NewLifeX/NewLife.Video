@@ -100,6 +100,36 @@ public class VideoFrame
                 frame.YStride = width;
                 frame.UVStride = width;
                 break;
+            case VideoTypes.P010:
+                // 10-bit 高位对齐，每样本 2 字节；UV 交错
+                frame.YOffset = 0;
+                frame.UOffset = width * height * 2;
+                frame.VOffset = frame.UOffset;
+                frame.YStride = width * 2;
+                frame.UVStride = width * 2;
+                break;
+            case VideoTypes.YUV420P10LE:
+            case VideoTypes.YUV420P12LE:
+                frame.YOffset = 0;
+                frame.UOffset = width * height * 2;
+                frame.VOffset = frame.UOffset + (width / 2) * (height / 2) * 2;
+                frame.YStride = width * 2;
+                frame.UVStride = width;
+                break;
+            case VideoTypes.YUV422P10LE:
+                frame.YOffset = 0;
+                frame.UOffset = width * height * 2;
+                frame.VOffset = frame.UOffset + (width / 2) * height * 2;
+                frame.YStride = width * 2;
+                frame.UVStride = width;
+                break;
+            case VideoTypes.YUV444P10LE:
+                frame.YOffset = 0;
+                frame.UOffset = width * height * 2;
+                frame.VOffset = frame.UOffset + width * height * 2;
+                frame.YStride = width * 2;
+                frame.UVStride = width * 2;
+                break;
             default:
                 frame.YStride = width;
                 frame.UVStride = width / 2;
@@ -121,6 +151,9 @@ public class VideoFrame
             VideoTypes.YUV420P or VideoTypes.NV12 or VideoTypes.NV21 => width * height + 2 * (width / 2) * (height / 2),
             VideoTypes.YUV422P => width * height + 2 * (width / 2) * height,
             VideoTypes.YUV444P => width * height * 3,
+            VideoTypes.P010 or VideoTypes.YUV420P10LE or VideoTypes.YUV420P12LE => width * height * 3,
+            VideoTypes.YUV422P10LE => width * height * 4,
+            VideoTypes.YUV444P10LE => width * height * 6,
             VideoTypes.RGB24 or VideoTypes.BGR24 => width * height * 3,
             VideoTypes.BGRA32 or VideoTypes.RGBA32 => width * height * 4,
             VideoTypes.GRAY8 => width * height,

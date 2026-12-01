@@ -3,7 +3,7 @@ using NewLife.Data;
 namespace NewLife.Video;
 
 /// <summary>视频数据包（编码后的视频数据）</summary>
-public class VPacket
+public class VPacket : IDisposable
 {
     /// <summary>数据</summary>
     public IPacket Data { get; set; }
@@ -34,4 +34,7 @@ public class VPacket
         Data = data;
         CodecType = codecType;
     }
+
+    /// <summary>释放数据包持有的数据。池化数据归还内存池，非池化数据无副作用</summary>
+    public void Dispose() => (Data as IDisposable)?.Dispose();
 }
