@@ -3,8 +3,14 @@ using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 
 namespace NewLife.Video.Flv.Extensions;
+    /// <summary>非托管内存与结构体互操作扩展</summary>
     public static class InteropExtensions
     {
+        /// <summary>将字节数组转换为结构体</summary>
+        /// <param name="bytes">字节数组</param>
+        /// <param name="startIndex">起始索引</param>
+        /// <param name="length">长度</param>
+        /// <returns>转换得到的结构体</returns>
         [RequiresDynamicCode("基于 Marshal 反射封送的结构体转换需运行时生成编组代码，NativeAOT 下不可用")]
         public static T BytesToStruct<T>(Byte[] bytes, Int32 startIndex, Int32 length)
         {
@@ -40,11 +46,20 @@ namespace NewLife.Video.Flv.Extensions;
             return local;
         }
 
+        /// <summary>将数据写入非托管内存</summary>
+        /// <param name="intptr">非托管内存指针</param>
+        /// <param name="structObj">结构体对象</param>
         [RequiresDynamicCode("基于 Marshal 反射封送的结构体转换需运行时生成编组代码，NativeAOT 下不可用")]
         public static void IntPtrSetValue(IntPtr intptr, Object structObj) => IntPtrSetValue(intptr, StructToBytes(structObj));
 
+        /// <summary>将数据写入非托管内存</summary>
+        /// <param name="intptr">非托管内存指针</param>
+        /// <param name="bytes">字节数组</param>
         public static void IntPtrSetValue(IntPtr intptr, Byte[] bytes) => Marshal.Copy(bytes, 0, intptr, bytes.Length);
 
+        /// <summary>将非托管内存转换为结构体</summary>
+        /// <param name="intptr">非托管内存指针</param>
+        /// <returns>转换得到的结构体</returns>
         [RequiresDynamicCode("基于 Marshal 反射封送的结构体转换需运行时生成编组代码，NativeAOT 下不可用")]
         public static T IntPtrToStruct<T>(IntPtr intptr)
         {
@@ -52,6 +67,11 @@ namespace NewLife.Video.Flv.Extensions;
             return IntPtrToStruct<T>(intptr, index, Marshal.SizeOf(typeof(T)));
         }
 
+        /// <summary>将非托管内存转换为结构体</summary>
+        /// <param name="intptr">非托管内存指针</param>
+        /// <param name="index">索引</param>
+        /// <param name="length">长度</param>
+        /// <returns>转换得到的结构体</returns>
         [RequiresDynamicCode("基于 Marshal 反射封送的结构体转换需运行时生成编组代码，NativeAOT 下不可用")]
         public static T IntPtrToStruct<T>(IntPtr intptr, Int32 index, Int32 length)
         {
@@ -60,6 +80,9 @@ namespace NewLife.Video.Flv.Extensions;
             return BytesToStruct<T>(destination, 0, destination.Length);
         }
 
+        /// <summary>将结构体转换为字节数组</summary>
+        /// <param name="structObj">结构体对象</param>
+        /// <returns>转换得到的字节数组</returns>
         [RequiresDynamicCode("基于 Marshal 反射封送的结构体转换需运行时生成编组代码，NativeAOT 下不可用")]
         public static Byte[] StructToBytes(Object structObj)
         {
@@ -67,6 +90,10 @@ namespace NewLife.Video.Flv.Extensions;
             return StructToBytes(structObj, size);
         }
 
+        /// <summary>将结构体转换为字节数组</summary>
+        /// <param name="structObj">结构体对象</param>
+        /// <param name="size">大小</param>
+        /// <returns>转换得到的字节数组</returns>
         [RequiresDynamicCode("基于 Marshal 反射封送的结构体转换需运行时生成编组代码，NativeAOT 下不可用")]
         public static Byte[] StructToBytes(Object structObj, Int32 size)
         {

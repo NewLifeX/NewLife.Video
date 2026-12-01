@@ -56,6 +56,7 @@ public class FlvReader : IVideoContainerReader
         {
             ParseFlvHeader();
             PreScanFrames();
+            _stream.Seek(9, SeekOrigin.Begin);
         }
         catch
         {
@@ -67,7 +68,7 @@ public class FlvReader : IVideoContainerReader
     private void ParseFlvHeader()
     {
         var header = new Byte[9];
-        if (_stream.Read(header, 0, 9) < 9)
+        if (_stream.ReadAtLeast(header, 0, 9, 9, false) < 9)
             throw new InvalidOperationException(L.T("Invalid FLV file: header is shorter than 9 bytes."));
 
         // 验证 FLV 签名
@@ -103,7 +104,7 @@ public class FlvReader : IVideoContainerReader
                 // 跳过 PreviousTagSize (4字节)
                 _stream.Seek(4, SeekOrigin.Current);
 
-                if (_stream.Read(tagHeader, 0, 11) < 11) break;
+                if (_stream.ReadAtLeast(tagHeader, 0, 11, 11, false) < 11) break;
                 var tagReader = new SpanReader(tagHeader) { IsLittleEndian = false };
 
                 var tagType = tagReader.ReadByte();
@@ -134,7 +135,7 @@ public class FlvReader : IVideoContainerReader
                         {
                             var maxConfigSize = Math.Min(payloadSize - 1, 256);
                             var configBytes = new Byte[maxConfigSize];
-                            _stream.Read(configBytes, 0, configBytes.Length);
+                            _stream.ReadExactly(configBytes, 0, configBytes.Length);
                             consumed += configBytes.Length;
 
                             if (codecId == 7) // AVC (H.264)
@@ -331,7 +332,7 @@ public class FlvReader : IVideoContainerReader
             // 跳过 PreviousTagSize
             _stream.Seek(4, SeekOrigin.Current);
 
-            if (_stream.Read(tagHeader, 0, 11) < 11) return null;
+            if (_stream.ReadAtLeast(tagHeader, 0, 11, 11, false) < 11) return null;
             var tagReader = new SpanReader(tagHeader) { IsLittleEndian = false };
 
             var tagType = tagReader.ReadByte();
@@ -348,7 +349,7 @@ public class FlvReader : IVideoContainerReader
 
             // 读取 Tag Data（含首字节 FrameType+CodecID）
             var videoData = new Byte[dataSize];
-            var read = _stream.Read(videoData, 0, dataSize);
+            var read = _stream.ReadAtLeast(videoData, 0, dataSize, dataSize, false);
             if (read <= 1) return null;
 
             // FrameType+CodecID 在 Tag Data 首字节

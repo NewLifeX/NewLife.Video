@@ -24,6 +24,7 @@ public class FlvTags
     /// </summary>
     public UInt32 Timestamp { get; set; }
 
+    /// <summary>获取或设置时间戳扩展字节</summary>
     public Byte TimestampExt { get; set; }
 
     /// <summary>

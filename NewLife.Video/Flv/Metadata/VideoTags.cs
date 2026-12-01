@@ -1,6 +1,7 @@
 using NewLife.Video.Flv.Enums;
 
 namespace NewLife.Video.Flv.Metadata;
+    /// <summary>FLV 视频标签</summary>
     public class VideoTags
     {
         /// <summary>

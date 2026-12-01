@@ -7,8 +7,17 @@ namespace NewLife.Video.Flv.Extensions;
     /// </summary>
     public static partial class HexExtensions
     {
+        /// <summary>转换为十六进制字符串</summary>
+        /// <param name="source">源数据</param>
+        /// <returns>十六进制字符串</returns>
         public static String ToHexString(this Byte[] source) => HexUtil.DoHexDump(source, 0, source.Length).ToUpper();
 
+        /// <summary>写入十六进制字符串</summary>
+        /// <param name="bytes">字节数组</param>
+        /// <param name="offset">起始偏移</param>
+        /// <param name="data">十六进制字符串</param>
+        /// <param name="len">长度</param>
+        /// <returns>操作结果</returns>
         public static Int32 WriteHexStringLittle(Byte[] bytes, Int32 offset, String data, Int32 len)
         {
             if (data == null) data = "";
@@ -41,9 +50,8 @@ namespace NewLife.Video.Flv.Extensions;
         /// <summary>
         /// 16进制字符串转16进制数组
         /// </summary>
-        /// <param name="hexString"></param>
-        /// <param name="separator"></param>
-        /// <returns></returns>
+        /// <param name="hexString">十六进制字符串，允许包含空格</param>
+        /// <returns>解析后的字节数组</returns>
         public static Byte[] ToHexBytes(this String hexString)
         {
             hexString = hexString.Replace(" ", "");
@@ -59,6 +67,11 @@ namespace NewLife.Video.Flv.Extensions;
             return buf;
         }
 
+        /// <summary>读取十六进制字符串</summary>
+        /// <param name="read">源数据</param>
+        /// <param name="offset">起始偏移</param>
+        /// <param name="len">长度</param>
+        /// <returns>十六进制字符串</returns>
         public static String ReadHexStringLittle(ReadOnlySpan<Byte> read, ref Int32 offset, Int32 len)
         {
             var source = read.Slice(offset, len);
@@ -67,13 +80,12 @@ namespace NewLife.Video.Flv.Extensions;
             return hex;
         }
 
-        /// <summary>
-        /// Copyright (c) Microsoft. All rights reserved.
-        /// Licensed under the MIT license. See LICENSE file in the project root for full license information.
-        /// <see cref="DotNetty.Buffers.ByteBufferUtil"/>
-        /// </summary>
+        // Copyright (c) Microsoft. All rights reserved.
+        // Licensed under the MIT license. See LICENSE file in the project root for full license information.
+        // 参考 DotNetty.Buffers.ByteBufferUtil
     }
 
+    /// <summary>十六进制工具</summary>
     public static class HexUtil
     {
         private static readonly Char[] HexdumpTable = new Char[256 * 4];
@@ -87,6 +99,11 @@ namespace NewLife.Video.Flv.Extensions;
             }
         }
 
+        /// <summary>生成十六进制转储字符串</summary>
+        /// <param name="buffer">目标缓冲区</param>
+        /// <param name="fromIndex">起始索引</param>
+        /// <param name="length">长度</param>
+        /// <returns>十六进制转储字符串</returns>
         public static String DoHexDump(ReadOnlySpan<Byte> buffer, Int32 fromIndex, Int32 length)
         {
             if (length == 0)
@@ -104,6 +121,11 @@ namespace NewLife.Video.Flv.Extensions;
             return new String(buf);
         }
 
+        /// <summary>生成十六进制转储字符串</summary>
+        /// <param name="array">参数 array</param>
+        /// <param name="fromIndex">起始索引</param>
+        /// <param name="length">长度</param>
+        /// <returns>十六进制转储字符串</returns>
         public static String DoHexDump(Byte[] array, Int32 fromIndex, Int32 length)
         {
             if (length == 0)

@@ -1,8 +1,12 @@
 using NewLife.Video.Flv.Enums;
 
 namespace NewLife.Video.Flv.Metadata;
+    /// <summary>FLV 音频标签</summary>
     public class AudioTags
     {
+        /// <summary>初始化 AudioTags 实例</summary>
+        /// <param name="packetType">参数 packetType</param>
+        /// <param name="aacFrameData">参数 aacFrameData</param>
         public AudioTags(AACPacketType packetType = AACPacketType.AudioSpecificConfig, Byte[] aacFrameData = null) => AacPacke = new AacPacke(packetType, aacFrameData);
        
         /// <summary>
@@ -36,6 +40,8 @@ namespace NewLife.Video.Flv.Metadata;
         /// </summary>
         private AacPacke AacPacke { get; set; }
 
+        /// <summary>转换为字节数组</summary>
+        /// <returns>序列化后的字节数组</returns>
         public Byte[] ToArray()
         {
             var value = $"{Convert.ToString((Int32)SoundType, 2).PadLeft(4, '0')}{Convert.ToString(SampleRate, 2).PadLeft(2, '0')}{(Int32)SampleBit}{(Int32)Channel}";

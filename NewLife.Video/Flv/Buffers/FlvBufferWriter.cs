@@ -1,9 +1,7 @@
 using System;
 
 namespace NewLife.Video.Flv;
-    /// <summary>
-    /// <see cref="System.Buffers.Writer"/>
-    /// </summary>
+    /// <summary>FLV 缓冲区写入器。基于 Span&lt;Byte&gt; 的大端写入，零分配</summary>
     internal ref partial struct FlvBufferWriter
     {
         private readonly Span<Byte> _buffer;

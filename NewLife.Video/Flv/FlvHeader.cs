@@ -16,6 +16,9 @@ namespace NewLife.Video.Flv;
 /// </remarks>
 public readonly struct FlvHeader
 {
+    /// <summary>初始化 FlvHeader 实例</summary>
+    /// <param name="hasVideo">参数 hasVideo</param>
+    /// <param name="hasAudio">参数 hasAudio</param>
     public FlvHeader(Boolean hasVideo, Boolean hasAudio)
     {
         Byte audioFlag = 0x01 << 2;
@@ -27,6 +30,8 @@ public readonly struct FlvHeader
 
     private readonly Byte Flags;
 
+    /// <summary>转换为字节数组</summary>
+    /// <returns>序列化后的字节数组</returns>
     public ReadOnlySpan<Byte> ToArray()
     {
         Span<Byte> tmp = new Byte[9];

@@ -4,6 +4,8 @@ using System.Runtime.CompilerServices;
 namespace NewLife.Video.Flv.MessagePack;
     public ref partial struct FlvMessagePackWriter
     {
+        /// <summary>写入 AMF3 数据</summary>
+        /// <param name="amf3">AMF3 数据</param>
         public void WriteAmf3(Amf3 amf3)
         {
             WriteByte(amf3.DataType);

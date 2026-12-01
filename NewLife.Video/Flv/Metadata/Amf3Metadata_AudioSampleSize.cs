@@ -3,13 +3,20 @@ using System.Buffers.Binary;
 using System.Text;
 
 namespace NewLife.Video.Flv.Metadata;
+    /// <summary>音频采样大小元数据项</summary>
     public class Amf3Metadata_AudioSampleSize : IAmf3Metadata
     {
+        /// <summary>获取或设置字段名长度</summary>
         public UInt16 FieldNameLength { get; set; }
+        /// <summary>获取或设置字段名</summary>
         public String FieldName { get; set; } = "audiosamplesize";
+        /// <summary>获取或设置数据类型</summary>
         public Byte DataType { get; set; } = 0x00;
+        /// <summary>获取或设置值</summary>
         public Object Value { get; set; } = 16d;
 
+        /// <summary>将当前对象序列化到缓冲区</summary>
+        /// <returns>序列化后的字节数组</returns>
         public ReadOnlySpan<Byte> ToBuffer()
         {
             var b1 = Encoding.ASCII.GetBytes(FieldName);

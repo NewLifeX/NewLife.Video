@@ -1,5 +1,6 @@
 namespace NewLife.Video.Flv.Metadata
 {
+    /// <summary>AMF3 元数据容器</summary>
     public class Amf3
     {
         /// <summary>AMF3数据类型</summary>
