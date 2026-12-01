@@ -110,12 +110,33 @@ public class OnvifRecordingClient : IDisposable
     }
 
     // 同步包装
+    /// <summary>获取录像列表</summary>
+    /// <returns>录像列表</returns>
     public OnvifRecording[] GetRecordings() => GetRecordingsAsync().GetAwaiter().GetResult();
+    /// <summary>创建录像</summary>
+    /// <param name="name">名称</param>
+    /// <param name="sourceRtspUri">参数 sourceRtspUri</param>
+    /// <returns>操作结果</returns>
     public OnvifRecording CreateRecording(String name, String sourceRtspUri) => CreateRecordingAsync(name, sourceRtspUri).GetAwaiter().GetResult();
+    /// <summary>删除录像</summary>
+    /// <param name="recordingToken">录像标识</param>
+    /// <returns>操作结果</returns>
     public Boolean DeleteRecording(String recordingToken) => DeleteRecordingAsync(recordingToken).GetAwaiter().GetResult();
+    /// <summary>获取录像任务列表</summary>
+    /// <returns>录像任务列表</returns>
     public OnvifRecordingJob[] GetRecordingJobs() => GetRecordingJobsAsync().GetAwaiter().GetResult();
+    /// <summary>创建录像任务</summary>
+    /// <param name="recordingToken">录像标识</param>
+    /// <param name="sourceToken">参数 sourceToken</param>
+    /// <returns>操作结果</returns>
     public OnvifRecordingJob CreateRecordingJob(String recordingToken, String sourceToken) => CreateRecordingJobAsync(recordingToken, sourceToken).GetAwaiter().GetResult();
+    /// <summary>删除录像任务</summary>
+    /// <param name="jobToken">录像任务标识</param>
+    /// <returns>操作结果</returns>
     public Boolean DeleteRecordingJob(String jobToken) => DeleteRecordingJobAsync(jobToken).GetAwaiter().GetResult();
+    /// <summary>获取回放地址</summary>
+    /// <param name="recordingToken">录像标识</param>
+    /// <returns>回放地址</returns>
     public String GetReplayUri(String recordingToken) => GetReplayUriAsync(recordingToken).GetAwaiter().GetResult();
 
     #region SOAP 构建
