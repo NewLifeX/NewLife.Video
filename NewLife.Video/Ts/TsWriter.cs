@@ -1,20 +1,23 @@
+using NewLife;
 using NewLife.Data;
 using NewLife.Video.Containers;
 using System.Buffers;
 
 namespace NewLife.Video.Ts;
 
-/// <summary>MPEG-TS 容器写入器。将 H.264/H.265 视频编码数据封装为标准 TS 流</summary>
+/// <summary>MPEG-TS 容器写入器。将 H.264/H.265 视频与 AAC 音频封装为标准 TS 流</summary>
 /// <remarks>
-/// 生成标准 188 字节 TS 包，包含 PAT/PMT 节目表、PES 打包、PCR 时钟、自适应域填充。
-/// 支持 H.264 (stream_type 0x1B) 和 H.265 (stream_type 0x24)。
-/// 每帧封装为一个 PES 包，PTS 基于帧率和帧序号计算。
+/// 生成标准 188 字节 TS 包，包含 PAT/PMT 节目表、PES 打包、PCR 时钟与自适应域填充。
+/// 视频 stream_type：H.264=0x1B、H.265=0x24；音频 stream_type：ADTS AAC=0x0F。
+/// 音频帧在写入前自动添加 7 字节 ADTS 头。PMT 在音频轨新增后会以新版本号重发。
 /// </remarks>
 public class TsWriter : IVideoContainerWriter
 {
     private readonly FileStream _stream;
-    private Int32 _continuityCounter;
-    private Int32 _videoPid = 0x100;
+    private Int32 _videoContinuity;
+    private Int32 _audioContinuity;
+    private readonly Int32 _videoPid = 0x100;
+    private readonly Int32 _audioPid = 0x101;
     private Int32 _width;
     private Int32 _height;
     private VideoTypes _codecType;
@@ -22,15 +25,31 @@ public class TsWriter : IVideoContainerWriter
     private Int32 _frameCount;
     private Boolean _headerWritten;
     private Int64 _lastPcrPts;
+    private Int32 _pmtVersion;
+
+    private Boolean _hasAudio;
+    private Int32 _sampleRate;
+    private Int32 _channels;
+    private Int32 _audioFrameCount;
 
     /// <summary>PCR 发送间隔（TS 时钟 90kHz 单位，约 100ms）</summary>
     private const Int64 PcrInterval = 9000; // 90kHz * 0.1s
 
+    /// <summary>创建 TS 写入器</summary>
+    /// <param name="filePath">输出文件路径</param>
     public TsWriter(String filePath)
     {
         _stream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.Read);
     }
 
+    /// <summary>是否已包含音频轨</summary>
+    public Boolean HasAudio => _hasAudio;
+
+    /// <summary>写入视频元数据</summary>
+    /// <param name="width">视频宽度</param>
+    /// <param name="height">视频高度</param>
+    /// <param name="codecType">视频编码类型</param>
+    /// <param name="frameRate">帧率</param>
     public void WriteMetadata(Int32 width, Int32 height, VideoTypes codecType, Double frameRate)
     {
         _width = width;
@@ -40,6 +59,25 @@ public class TsWriter : IVideoContainerWriter
         if (!_headerWritten) WritePatPmt();
     }
 
+    /// <summary>写入音频轨元数据（AAC/ADTS）。建议在写入首帧之前调用</summary>
+    /// <param name="sampleRate">采样率</param>
+    /// <param name="channels">声道数</param>
+    public void WriteAudioMetadata(Int32 sampleRate, Int32 channels)
+    {
+        _sampleRate = sampleRate;
+        _channels = channels;
+        _hasAudio = true;
+
+        // 音频轨晚于首帧到达时，PMT 需以新版本重发
+        if (_headerWritten)
+        {
+            _pmtVersion = (_pmtVersion + 1) & 0x1F;
+            WritePmt();
+        }
+    }
+
+    /// <summary>写入视频帧</summary>
+    /// <param name="packet">编码数据包（Annex-B 裸流）</param>
     public void WriteFrame(VPacket packet)
     {
         if (packet?.Data == null) return;
@@ -49,16 +87,64 @@ public class TsWriter : IVideoContainerWriter
         if (!packet.Data.TryGetArray(out var seg) || seg.Offset != 0 || seg.Count != seg.Array.Length)
             seg = new ArraySegment<Byte>(packet.Data.ToArray());
 
-        // 计算 PTS（90kHz 时钟单位）
         var pts = (Int64)(_frameCount * 90000.0 / _frameRate);
+        var body = new Byte[seg.Count];
+        Array.Copy(seg.Array!, seg.Offset, body, 0, seg.Count);
 
-        // 构建 PES 包头
-        var pesHeader = BuildPesHeader(seg.Count, pts);
-        var fullData = new Byte[pesHeader.Length + seg.Count];
+        WritePes(_videoPid, 0xE0, body, pts, true);
+
+        _frameCount++;
+    }
+
+    /// <summary>写入 AAC 音频帧（裸帧会自动添加 ADTS 头）</summary>
+    /// <param name="packet">音频数据包；PTS 单位为毫秒</param>
+    public void WriteAudioFrame(VPacket packet)
+    {
+        if (packet?.Data == null) return;
+        if (!_hasAudio) throw new InvalidOperationException(L.T("Audio metadata must be written before audio frames."));
+        if (!_headerWritten) WritePatPmt();
+
+        var data = packet.Data.ToArray();
+        if (data.Length == 0) return;
+
+        // 已是 ADTS 帧则直接使用，否则补 ADTS 头
+        var payload = IsAdts(data) ? data : AddAdtsHeader(data);
+        var pts = (Int64)(packet.PTS > 0 ? packet.PTS * 90 : _audioFrameCount * 1024 * 90000L / Math.Max(1, _sampleRate));
+
+        WritePes(_audioPid, 0xC0, payload, pts, false);
+
+        _audioFrameCount++;
+    }
+
+    /// <summary>刷新缓冲区</summary>
+    public void Flush() => _stream.Flush();
+
+    /// <summary>释放资源</summary>
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        Flush();
+        _stream?.Dispose();
+    }
+
+    private Boolean _disposed;
+
+    #region PES 与 TS 包
+
+    /// <summary>把 PES 数据切分为 188 字节 TS 包写入流</summary>
+    /// <param name="pid">PID</param>
+    /// <param name="streamId">PES stream_id</param>
+    /// <param name="payload">PES 负载</param>
+    /// <param name="pts">90kHz 时间戳</param>
+    /// <param name="withPcr">是否携带 PCR（仅视频轨）</param>
+    private void WritePes(Int32 pid, Byte streamId, Byte[] payload, Int64 pts, Boolean withPcr)
+    {
+        var pesHeader = BuildPesHeader(streamId, payload.Length, pts);
+        var fullData = new Byte[pesHeader.Length + payload.Length];
         Array.Copy(pesHeader, 0, fullData, 0, pesHeader.Length);
-        Array.Copy(seg.Array, 0, fullData, pesHeader.Length, seg.Count);
+        Array.Copy(payload, 0, fullData, pesHeader.Length, payload.Length);
 
-        // 将 PES 包分片写入 TS 包
         var offset = 0;
         var payloadStart = true;
 
@@ -67,15 +153,14 @@ public class TsWriter : IVideoContainerWriter
             var tsPacket = ArrayPool<Byte>.Shared.Rent(188);
             try
             {
+                Array.Clear(tsPacket, 0, 188);
                 tsPacket[0] = 0x47; // sync byte
 
-                // PID
                 tsPacket[1] = (Byte)(payloadStart ? 0x40 : 0x00); // PUSI
-                tsPacket[1] |= (Byte)((_videoPid >> 8) & 0x1F);
-                tsPacket[2] = (Byte)(_videoPid & 0xFF);
+                tsPacket[1] |= (Byte)((pid >> 8) & 0x1F);
+                tsPacket[2] = (Byte)(pid & 0xFF);
 
-                // 自适应域控制 + 连续性计数器
-                var needPcr = pts - _lastPcrPts >= PcrInterval;
+                var needPcr = withPcr && pts - _lastPcrPts >= PcrInterval;
                 var remainingSpace = 184; // TS 包有效载荷区
                 var hasAdaptation = false;
 
@@ -86,14 +171,14 @@ public class TsWriter : IVideoContainerWriter
                     _lastPcrPts = pts;
                 }
 
-                // 如果需要自适应域填充（最后一个分片不足 184 字节）
                 var payloadLen = Math.Min(remainingSpace, fullData.Length - offset);
                 if (payloadLen < remainingSpace)
                     hasAdaptation = true;
 
-                // AFC: 01=仅有效载荷, 10=仅自适应域, 11=两者都有
-                tsPacket[3] = (Byte)((_continuityCounter & 0x0F) | (hasAdaptation ? 0x30 : 0x10));
-                _continuityCounter = (_continuityCounter + 1) & 0x0F;
+                var cc = pid == _audioPid ? _audioContinuity : _videoContinuity;
+                tsPacket[3] = (Byte)((cc & 0x0F) | (hasAdaptation ? 0x30 : 0x10));
+                cc = (cc + 1) & 0x0F;
+                if (pid == _audioPid) _audioContinuity = cc; else _videoContinuity = cc;
 
                 var tsOffset = 4;
                 var adaptationLenPos = tsOffset;
@@ -107,9 +192,8 @@ public class TsWriter : IVideoContainerWriter
                         adaptationLen = 7; // 1(flags) + 6(PCR)
                         tsPacket[tsOffset++] = (Byte)adaptationLen;
                         tsPacket[tsOffset++] = 0x10; // PCR_flag
-                        // PCR = PTS (简化，PCR ≈ PTS)
-                        var pcrBase = pts; // 90kHz 单位
-                        var pcrExt = 0u;
+                        var pcrBase = pts;
+                        const UInt32 pcrExt = 0;
                         tsPacket[tsOffset++] = (Byte)(pcrBase >> 25);
                         tsPacket[tsOffset++] = (Byte)(pcrBase >> 17);
                         tsPacket[tsOffset++] = (Byte)(pcrBase >> 9);
@@ -118,12 +202,10 @@ public class TsWriter : IVideoContainerWriter
                         tsPacket[tsOffset++] = (Byte)(pcrExt & 0xFF);
                     }
 
-                    // 自适应域填充（stuffing）
                     if (payloadLen < remainingSpace)
                     {
                         if (needPcr)
                         {
-                            // PCR 已占 8 字节（1 length + 1 flags + 6 PCR），补充 stuffing 填充剩余
                             var stuffLen = remainingSpace - payloadLen;
                             if (stuffLen > 0)
                             {
@@ -134,7 +216,6 @@ public class TsWriter : IVideoContainerWriter
                         }
                         else
                         {
-                            // 无 PCR，需 1 字节 adaptation_field_length + stuffing 字节
                             var stuffLen = remainingSpace - payloadLen - 1;
                             if (stuffLen > 0)
                             {
@@ -146,13 +227,11 @@ public class TsWriter : IVideoContainerWriter
                     }
                     else if (!needPcr)
                     {
-                        // 无 PCR 且无 stuffing 需求时，写空自适应域
                         tsPacket[adaptationLenPos] = 0;
                         tsOffset = adaptationLenPos + 1;
                     }
                 }
 
-                // 有效载荷
                 Array.Copy(fullData, offset, tsPacket, tsOffset, payloadLen);
                 _stream.Write(tsPacket, 0, 188);
 
@@ -164,29 +243,22 @@ public class TsWriter : IVideoContainerWriter
                 ArrayPool<Byte>.Shared.Return(tsPacket);
             }
         }
-
-        _frameCount++;
     }
-
-    public void Flush() => _stream.Flush();
 
     private void WritePatPmt()
     {
-        var videoPidHi = (Byte)(_videoPid >> 8);
-        var videoPidLo = (Byte)(_videoPid & 0xFF);
-
-        // 根据编码类型确定 stream_type：H.264=0x1B, H.265=0x24
-        var streamType = _codecType == VideoTypes.H265 ? (Byte)0x24 : (Byte)0x1B;
-
-        // PAT packet
         var pat = BuildTsPacket(0, 0, BuildPatSection());
         _stream.Write(pat, 0, 188);
 
-        // PMT packet（PCR PID 与视频 PID 相同）
-        var pmt = BuildTsPacket(_videoPid, 0, BuildPmtSection(streamType, videoPidHi, videoPidLo));
-        _stream.Write(pmt, 0, 188);
-
+        WritePmt();
         _headerWritten = true;
+    }
+
+    private void WritePmt()
+    {
+        var streamType = _codecType == VideoTypes.H265 ? (Byte)0x24 : (Byte)0x1B;
+        var pmt = BuildTsPacket(_videoPid, 0, BuildPmtSection(streamType, (Byte)(_videoPid >> 8), (Byte)(_videoPid & 0xFF)));
+        _stream.Write(pmt, 0, 188);
     }
 
     private static Byte[] BuildTsPacket(Int32 pid, Int32 continuityCounter, Byte[] section)
@@ -201,7 +273,6 @@ public class TsWriter : IVideoContainerWriter
         var copyLen = Math.Min(section.Length, 183);
         Array.Copy(section, 0, packet, 5, copyLen);
 
-        // 填充剩余空间
         for (var i = 5 + copyLen; i < 188; i++)
             packet[i] = 0xFF;
 
@@ -210,7 +281,6 @@ public class TsWriter : IVideoContainerWriter
 
     private static Byte[] BuildPatSection()
     {
-        // PAT section
         var section = new Byte[20];
         section[0] = 0x00; // table_id = PAT
         section[1] = 0xB0; // section_syntax_indicator + reserved
@@ -222,58 +292,73 @@ public class TsWriter : IVideoContainerWriter
         section[7] = 0x00; // last_section_number
         section[8] = 0x00; // program_number hi
         section[9] = 0x01; // program_number lo
-        section[10] = 0xE1; // program_map_PID hi (0x100 >> 8 = 0x01, with reserved bits: 0xE0 | 0x01)
-        section[11] = 0x00; // program_map_PID lo (0x100 & 0xFF)
-        // CRC (placeholder)
-        section[12] = 0; section[13] = 0; section[14] = 0; section[15] = 0;
+        section[10] = 0xE1; // program_map_PID hi
+        section[11] = 0x00; // program_map_PID lo
+        section[12] = 0; section[13] = 0; section[14] = 0; section[15] = 0; // CRC 占位
         return section;
     }
 
-    private static Byte[] BuildPmtSection(Byte streamType, Byte videoPidHi, Byte videoPidLo)
+    /// <summary>构建 PMT 段，按需包含音频 ES 项</summary>
+    private Byte[] BuildPmtSection(Byte streamType, Byte videoPidHi, Byte videoPidLo)
     {
-        var section = new Byte[24];
+        var esCount = _hasAudio ? 2 : 1;
+        var sectionLength = 9 + esCount * 5 + 4; // 头(9) + ES 项 + CRC(4)
+        var section = new Byte[3 + sectionLength];
+
         section[0] = 0x02; // table_id = PMT
         section[1] = 0xB0;
-        section[2] = 18;   // section_length hi (12+5+ES_info)
+        section[2] = (Byte)(sectionLength & 0xFF);
         section[3] = 0x00; // program_number hi
         section[4] = 0x01; // program_number lo
-        section[5] = 0xC1; // version
+        section[5] = (Byte)(0xC1 | ((_pmtVersion & 0x1F) << 1)); // version + current_next
         section[6] = 0x00; // section_number
         section[7] = 0x00; // last_section_number
-        section[8] = (Byte)(0xE0 | videoPidHi);  // PCR_PID
+        section[8] = (Byte)(0xE0 | videoPidHi); // PCR_PID
         section[9] = videoPidLo;
         section[10] = 0xF0; // program_info_length hi
         section[11] = 0x00; // program_info_length lo
-        section[12] = streamType;              // stream_type
-        section[13] = (Byte)(0xE0 | videoPidHi); // elementary_PID
-        section[14] = videoPidLo;
-        section[15] = 0xF0; // ES_info_length hi
-        section[16] = 0x00; // ES_info_length lo
-        // CRC placeholder
-        section[17] = 0; section[18] = 0; section[19] = 0; section[20] = 0;
+
+        var idx = 12;
+        section[idx++] = streamType;                // 视频 stream_type
+        section[idx++] = (Byte)(0xE0 | videoPidHi); // elementary_PID
+        section[idx++] = videoPidLo;
+        section[idx++] = 0xF0;                      // ES_info_length
+        section[idx++] = 0x00;
+
+        if (_hasAudio)
+        {
+            section[idx++] = 0x0F;                    // ADTS AAC
+            section[idx++] = (Byte)(0xE0 | (_audioPid >> 8));
+            section[idx++] = (Byte)(_audioPid & 0xFF);
+            section[idx++] = 0xF0;
+            section[idx++] = 0x00;
+        }
+
+        // CRC 占位（idx 处起 4 字节）
         return section;
     }
 
     /// <summary>构建 PES 包头（含 PTS）</summary>
-    private static Byte[] BuildPesHeader(Int32 dataLen, Int64 pts)
+    private static Byte[] BuildPesHeader(Byte streamId, Int32 dataLen, Int64 pts)
     {
         // PES start_code(3) + stream_id(1) + PES_packet_length(2) + flags(3) + PTS(5) = 14
         var header = new Byte[14];
         header[0] = 0x00;
         header[1] = 0x00;
-        header[2] = 0x01; // packet_start_code_prefix
-        header[3] = 0xE0; // stream_id = video
-        // PES_packet_length: 0 表示未指定长度（视频流常用）
-        header[4] = 0x00;
-        header[5] = 0x00;
-        // PES flags: '10' + PES_scrambling_control(00) + PES_priority(0) + data_alignment_indicator(0) + copyright(0) + original_or_copy(0)
-        // + PTS_DTS_flags(10=PTS only) + ESCR(0) + ES_rate(0) + DSM_trick_mode(0) + additional_copy_info(0) + CRC(0) + extension(0)
-        header[6] = 0x80; // '10' + all zeros + '10' (PTS only) + rest zeros
-        header[7] = 0x80; // '10' then zeros
-        header[8] = 0x05; // PES_header_data_length = 5 (PTS only)
+        header[2] = 0x01;
+        header[3] = streamId;
 
-        // PTS: 33 bits, format = 0011LLL LLLLLLLL LLLLLLLL LLLLLLLL LLLLLLLL (L = PTS bits)
-        //       marker bits: 4(0011) + byte[0] + marker(1) + byte[1] + marker(1) + ...
+        // 音频 PES 长度可确定（14 + 负载），视频用 0 表示未指定
+        if (streamId == 0xC0 && dataLen + 8 <= 0xFFFF)
+        {
+            header[4] = (Byte)(((dataLen + 8) >> 8) & 0xFF);
+            header[5] = (Byte)((dataLen + 8) & 0xFF);
+        }
+
+        header[6] = 0x80; // '10' + PTS only
+        header[7] = 0x80;
+        header[8] = 0x05; // PES_header_data_length = 5
+
         header[9] = (Byte)(0x21 | ((pts >> 29) & 0x0E) | ((pts >> 28) & 0x01));
         header[10] = (Byte)((pts >> 20) & 0xFF);
         header[11] = (Byte)(0x01 | ((pts >> 13) & 0xFE));
@@ -283,6 +368,35 @@ public class TsWriter : IVideoContainerWriter
         return header;
     }
 
-    public void Dispose() { if (_disposed) return; _disposed = true; Flush(); _stream?.Dispose(); }
-    private Boolean _disposed;
+    #endregion
+
+    #region ADTS
+
+    /// <summary>判断数据是否已带 ADTS 头</summary>
+    private static Boolean IsAdts(Byte[] data) => data.Length >= 2 && data[0] == 0xFF && (data[1] & 0xF0) == 0xF0;
+
+    /// <summary>为裸 AAC 帧添加 7 字节 ADTS 头（无 CRC）</summary>
+    private Byte[] AddAdtsHeader(Byte[] frame)
+    {
+        var header = new Byte[7];
+        var profile = 1; // AAC-LC (profile - 1)
+        var freqIndex = FMp4.Mp4Writer.GetSampleRateIndex(_sampleRate);
+        var channels = _channels is > 0 and <= 7 ? _channels : 2;
+        var frameLength = frame.Length + 7;
+
+        header[0] = 0xFF;
+        header[1] = 0xF1; // MPEG-4, layer 0, no CRC
+        header[2] = (Byte)((profile << 6) | (freqIndex << 2) | ((channels >> 2) & 0x01));
+        header[3] = (Byte)(((channels & 0x03) << 6) | ((frameLength >> 11) & 0x03));
+        header[4] = (Byte)((frameLength >> 3) & 0xFF);
+        header[5] = (Byte)(((frameLength & 0x07) << 5) | 0x1F);
+        header[6] = 0xFC; // buffer fullness = 0x7FF
+
+        var result = new Byte[frameLength];
+        Array.Copy(header, 0, result, 0, 7);
+        Array.Copy(frame, 0, result, 7, frame.Length);
+        return result;
+    }
+
+    #endregion
 }

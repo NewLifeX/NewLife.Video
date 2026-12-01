@@ -31,13 +31,21 @@ public class TsReader : IVideoContainerReader
     private Int32 _frameCount;
     private Boolean _spsParsed;
 
+    /// <summary>获取视频编码类型</summary>
     public VideoTypes VideoCodecType => _codecType;
+    /// <summary>获取视频宽度</summary>
     public Int32 VideoWidth => _videoWidth;
+    /// <summary>获取视频高度</summary>
     public Int32 VideoHeight => _videoHeight;
+    /// <summary>获取帧率</summary>
     public Double FrameRate => _frameRate;
+    /// <summary>获取总帧数</summary>
     public Int64 TotalFrames => _totalFrames;
+    /// <summary>获取时长</summary>
     public Int64 Duration => _duration;
 
+    /// <summary>初始化 TsReader 实例</summary>
+    /// <param name="filePath">文件路径</param>
     public TsReader(String filePath)
     {
         if (!File.Exists(filePath)) throw new FileNotFoundException(L.T("File not found."), filePath);
@@ -61,7 +69,7 @@ public class TsReader : IVideoContainerReader
         var packet = new Byte[188];
 
         // 第一遍：读 PAT 获取 PMT PID
-        while (_stream.Read(packet, 0, 188) == 188)
+        while (_stream.ReadAtLeast(packet, 0, 188, 188, false) == 188)
         {
             if (packet[0] != 0x47) break;
 
@@ -94,7 +102,7 @@ public class TsReader : IVideoContainerReader
 
         // 第二遍：读 PMT 获取视频 PID 和 stream_type
         _stream.Seek(0, SeekOrigin.Begin);
-        while (_stream.Read(packet, 0, 188) == 188)
+        while (_stream.ReadAtLeast(packet, 0, 188, 188, false) == 188)
         {
             if (packet[0] != 0x47) break;
 
@@ -164,7 +172,7 @@ public class TsReader : IVideoContainerReader
 
         var packet = new Byte[188];
 
-        while (_stream.Read(packet, 0, 188) == 188)
+        while (_stream.ReadAtLeast(packet, 0, 188, 188, false) == 188)
         {
             if (packet[0] != 0x47) break;
 
@@ -361,13 +369,15 @@ public class TsReader : IVideoContainerReader
 
     #region 帧读取
 
+    /// <summary>读取下一帧</summary>
+    /// <returns>读取到的视频包；流结束时返回 null</returns>
     public VPacket ReadFrame()
     {
         var packet = new Byte[188];
         using var pesStream = new MemoryStream(4096);
         var pesStarted = false;
 
-        while (_stream.Read(packet, 0, 188) == 188)
+        while (_stream.ReadAtLeast(packet, 0, 188, 188, false) == 188)
         {
             if (packet[0] != 0x47)
             {
@@ -431,6 +441,9 @@ public class TsReader : IVideoContainerReader
         return null;
     }
 
+    /// <summary>跳转到指定帧</summary>
+    /// <param name="frameIndex">帧序号</param>
+    /// <returns>是否定位成功</returns>
     public Boolean SeekFrame(Int64 frameIndex)
     {
         _frameIndex = frameIndex;
@@ -439,6 +452,7 @@ public class TsReader : IVideoContainerReader
         return _frameIndex >= frameIndex;
     }
 
+    /// <summary>释放资源</summary>
     public void Dispose() { if (_disposed) return; _disposed = true; _stream?.Dispose(); }
     private Boolean _disposed;
 
