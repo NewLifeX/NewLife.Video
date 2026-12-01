@@ -94,3 +94,4 @@
 "Seek position must not be negative.": "Die Sprungposition darf nicht negativ sein."
 "RTSP bridge read failed: {0}": "Lesefehler in der RTSP-Brücke: {0}"
 "AVFoundation capture is only available on macOS.": "Die AVFoundation-Aufnahme ist nur unter macOS verfügbar."
+"Unsupported capture source.": "Nicht unterstützte Aufnahmequelle."

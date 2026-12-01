@@ -94,3 +94,4 @@
 "Seek position must not be negative.": "A posição de busca não pode ser negativa."
 "RTSP bridge read failed: {0}": "Falha de leitura na ponte RTSP: {0}"
 "AVFoundation capture is only available on macOS.": "A captura AVFoundation está disponível apenas no macOS."
+"Unsupported capture source.": "Origem de captura não suportada."

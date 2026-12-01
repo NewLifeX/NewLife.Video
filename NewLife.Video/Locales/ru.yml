@@ -94,3 +94,4 @@
 "Seek position must not be negative.": "Позиция перемотки не может быть отрицательной."
 "RTSP bridge read failed: {0}": "Ошибка чтения в мосту RTSP: {0}"
 "AVFoundation capture is only available on macOS.": "Захват AVFoundation доступен только в macOS."
+"Unsupported capture source.": "Неподдерживаемый источник захвата."

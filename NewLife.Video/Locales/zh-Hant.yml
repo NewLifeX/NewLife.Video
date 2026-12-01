@@ -94,3 +94,4 @@
 "Seek position must not be negative.": "跳轉位置不能為負數。"
 "RTSP bridge read failed: {0}": "RTSP 橋接讀取畫格失敗：{0}"
 "AVFoundation capture is only available on macOS.": "AVFoundation 擷取僅在 macOS 上可用。"
+"Unsupported capture source.": "不支援的擷取來源。"
